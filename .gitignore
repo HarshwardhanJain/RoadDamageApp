@@ -14,3 +14,9 @@
 .cxx
 local.properties
 .kotlin
+.claude/
+/.idea/deviceManager.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/appInsightsSettings.xml
+/.idea/studiobot.xml
+/.idea/copilot*
