@@ -1,0 +1,234 @@
+package com.example.roaddamageapp.ui.admin
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.roaddamageapp.data.model.AdminSubmissionItem
+import com.example.roaddamageapp.data.model.AdminUserResponse
+import com.example.roaddamageapp.data.model.BanUserRequest
+import com.example.roaddamageapp.data.model.ComplaintDetailResponse
+import com.example.roaddamageapp.data.model.SubmissionType
+import com.example.roaddamageapp.data.model.UpdateComplaintStatusRequest
+import com.example.roaddamageapp.data.model.WarnUserRequest
+import com.example.roaddamageapp.data.remote.ApiService
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class AdminViewModel @Inject constructor(
+    private val apiService: ApiService
+) : ViewModel() {
+
+    // ── Submissions (complaints + surveys unified) ────────────────────────────
+
+    data class SubmissionsState(
+        val loading: Boolean = false,
+        val items: List<AdminSubmissionItem> = emptyList(),
+        val error: String? = null,
+        val searchQuery: String = "",
+        val sortOrder: String = "newest",       // "newest" | "oldest" | "complaints" | "surveys"
+        val typeFilter: String? = null,          // null=ALL | "COMPLAINT" | "SURVEY"
+        val statusFilter: String? = null         // null=ALL | "OPEN" | "IN_REVIEW" | "RESOLVED" | "REJECTED"
+    )
+
+    private val _submissionsState = MutableStateFlow(SubmissionsState())
+    val submissionsState: StateFlow<SubmissionsState> = _submissionsState.asStateFlow()
+
+    val filteredSubmissions get() = _submissionsState.value.let { s ->
+        var list = s.items
+
+        // Search: title OR email
+        if (s.searchQuery.isNotBlank()) {
+            val q = s.searchQuery.trim().lowercase()
+            list = list.filter {
+                it.title.lowercase().contains(q) || it.submittedBy.lowercase().contains(q)
+            }
+        }
+
+        // Type filter
+        if (s.typeFilter != null) {
+            val t = SubmissionType.valueOf(s.typeFilter)
+            list = list.filter { it.type == t }
+        }
+
+        // Status filter (only applies to COMPLAINT type items)
+        if (s.statusFilter != null) {
+            list = list.filter { it.status == s.statusFilter }
+        }
+
+        // Sort
+        list = when (s.sortOrder) {
+            "oldest"     -> list.sortedBy { it.submittedAt }
+            "complaints" -> list.sortedWith(compareBy({ if (it.type == SubmissionType.COMPLAINT) 0 else 1 }, { -it.submittedAt }))
+            "surveys"    -> list.sortedWith(compareBy({ if (it.type == SubmissionType.SURVEY) 0 else 1 }, { -it.submittedAt }))
+            else         -> list.sortedByDescending { it.submittedAt }   // "newest"
+        }
+
+        list
+    }
+
+    fun loadSubmissions() {
+        viewModelScope.launch {
+            _submissionsState.update { it.copy(loading = true, error = null) }
+            val complaintsDeferred = async { runCatching { apiService.adminGetComplaints() } }
+            val surveysDeferred    = async { runCatching { apiService.adminGetSurveys() } }
+
+            val complaintsResult = complaintsDeferred.await()
+            val surveysResult    = surveysDeferred.await()
+
+            if (complaintsResult.isFailure && surveysResult.isFailure) {
+                _submissionsState.update {
+                    it.copy(loading = false, error = complaintsResult.exceptionOrNull()?.message)
+                }
+                return@launch
+            }
+
+            val complaintItems = complaintsResult.getOrElse { emptyList() }.map { c ->
+                AdminSubmissionItem(
+                    id          = c.id,
+                    type        = SubmissionType.COMPLAINT,
+                    title       = c.title,
+                    submittedBy = c.submittedBy,
+                    submittedAt = c.submittedAt,
+                    status      = c.status,
+                    damageType  = c.damageType,
+                    hasPhoto    = c.hasPhoto,
+                    latitude    = c.latitude,
+                    longitude   = c.longitude
+                )
+            }
+
+            val surveyItems = surveysResult.getOrElse { emptyList() }.map { s ->
+                AdminSubmissionItem(
+                    id          = s.id,
+                    type        = SubmissionType.SURVEY,
+                    title       = s.title,
+                    submittedBy = s.submittedBy,
+                    submittedAt = s.submittedAt,
+                    status      = s.status,
+                    description = s.description,
+                    hasVideo    = s.hasVideo
+                )
+            }
+
+            val merged = (complaintItems + surveyItems).sortedByDescending { it.submittedAt }
+            _submissionsState.update { it.copy(loading = false, items = merged) }
+        }
+    }
+
+    fun setSubmissionsSearch(q: String)     = _submissionsState.update { it.copy(searchQuery = q) }
+    fun setSubmissionsSort(order: String)   = _submissionsState.update { it.copy(sortOrder = order) }
+    fun setTypeFilter(type: String?)        = _submissionsState.update { it.copy(typeFilter = if (it.typeFilter == type) null else type) }
+    fun setStatusFilter(status: String?)    = _submissionsState.update { it.copy(statusFilter = if (it.statusFilter == status) null else status) }
+
+    fun updateComplaintStatus(id: String, newStatus: String) {
+        viewModelScope.launch {
+            runCatching { apiService.adminUpdateComplaintStatus(id, UpdateComplaintStatusRequest(newStatus)) }
+                .onSuccess { loadSubmissions() }
+                .onFailure { e -> _submissionsState.update { it.copy(error = e.message) } }
+        }
+    }
+
+    // ── Complaint detail (for photo loading in detail sheet) ──────────────────
+
+    data class ComplaintDetailState(
+        val loading: Boolean = false,
+        val detail: ComplaintDetailResponse? = null,
+        val error: String? = null
+    )
+
+    private val _complaintDetailState = MutableStateFlow(ComplaintDetailState())
+    val complaintDetailState: StateFlow<ComplaintDetailState> = _complaintDetailState.asStateFlow()
+
+    fun loadComplaintDetail(id: String) {
+        viewModelScope.launch {
+            _complaintDetailState.update { it.copy(loading = true, error = null) }
+            runCatching { apiService.getComplaint(id) }
+                .onSuccess { d -> _complaintDetailState.update { it.copy(loading = false, detail = d) } }
+                .onFailure { e -> _complaintDetailState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun clearComplaintDetail() = _complaintDetailState.update { ComplaintDetailState() }
+
+    // ── Users ─────────────────────────────────────────────────────────────────
+
+    data class UsersState(
+        val loading: Boolean = false,
+        val users: List<AdminUserResponse> = emptyList(),
+        val error: String? = null,
+        val actionSuccess: String? = null,
+        val searchQuery: String = ""
+    )
+
+    private val _usersState = MutableStateFlow(UsersState())
+    val usersState: StateFlow<UsersState> = _usersState.asStateFlow()
+
+    val filteredUsers get() = _usersState.value.let { s ->
+        if (s.searchQuery.isBlank()) s.users
+        else {
+            val q = s.searchQuery.trim().lowercase()
+            s.users.filter {
+                it.name.lowercase().contains(q) || it.email.lowercase().contains(q)
+            }
+        }
+    }
+
+    fun setUsersSearch(q: String) = _usersState.update { it.copy(searchQuery = q) }
+
+    fun loadUsers() {
+        viewModelScope.launch {
+            _usersState.update { it.copy(loading = true, error = null) }
+            runCatching { apiService.adminGetUsers() }
+                .onSuccess { list -> _usersState.update { it.copy(loading = false, users = list) } }
+                .onFailure { e  -> _usersState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun warnUser(id: String, reason: String) {
+        viewModelScope.launch {
+            runCatching { apiService.adminWarnUser(id, WarnUserRequest(reason)) }
+                .onSuccess { _usersState.update { it.copy(actionSuccess = "Warning issued") }; loadUsers() }
+                .onFailure { e -> _usersState.update { it.copy(error = e.message) } }
+        }
+    }
+
+    fun banUser(id: String, reason: String, isPermanent: Boolean, banUntilMs: Long?) {
+        viewModelScope.launch {
+            runCatching { apiService.adminBanUser(id, BanUserRequest(reason, isPermanent, banUntilMs)) }
+                .onSuccess { _usersState.update { it.copy(actionSuccess = "User banned") }; loadUsers() }
+                .onFailure { e -> _usersState.update { it.copy(error = e.message) } }
+        }
+    }
+
+    fun unbanUser(id: String) {
+        viewModelScope.launch {
+            runCatching { apiService.adminUnbanUser(id) }
+                .onSuccess { _usersState.update { it.copy(actionSuccess = "User unbanned") }; loadUsers() }
+                .onFailure { e -> _usersState.update { it.copy(error = e.message) } }
+        }
+    }
+
+    fun makeAdmin(id: String) {
+        viewModelScope.launch {
+            runCatching { apiService.adminMakeAdmin(id) }
+                .onSuccess { _usersState.update { it.copy(actionSuccess = "User promoted to admin") }; loadUsers() }
+                .onFailure { e -> _usersState.update { it.copy(error = e.message) } }
+        }
+    }
+
+    fun removeAdmin(id: String) {
+        viewModelScope.launch {
+            runCatching { apiService.adminRemoveAdmin(id) }
+                .onSuccess { _usersState.update { it.copy(actionSuccess = "Admin role removed") }; loadUsers() }
+                .onFailure { e -> _usersState.update { it.copy(error = e.message) } }
+        }
+    }
+
+    fun clearActionSuccess() = _usersState.update { it.copy(actionSuccess = null) }
+}

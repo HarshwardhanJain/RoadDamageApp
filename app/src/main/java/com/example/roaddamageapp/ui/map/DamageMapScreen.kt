@@ -1,0 +1,352 @@
+package com.example.roaddamageapp.ui.map
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
+import com.example.roaddamageapp.R
+import com.example.roaddamageapp.ui.map.DamageMapViewModel.SurveyTrack
+import com.example.roaddamageapp.data.local.entity.ComplaintEntity
+import com.example.roaddamageapp.data.local.entity.DamageDetectionEntity
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.ScaleBarOverlay
+import java.io.File
+
+// ── Colors ────────────────────────────────────────────────────────────────────
+
+private val COMPLAINT_COLOR    = 0xFFFF6F00.toInt()  // orange
+private val SURVEY_TRACK_COLOR = 0xFF43A047.toInt()  // green
+private val USER_LOCATION_COLOR= 0xFF2196F3.toInt()  // blue
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DamageMapScreen(
+    onBack: (() -> Unit)? = null,
+    overrideTitle: String? = null,
+    focusPoint: Pair<Double, Double>? = null,
+    onFocusConsumed: () -> Unit = {},
+    focusSurveyTrackId: Long? = null,
+    onSurveyTrackConsumed: () -> Unit = {},
+    viewModel: DamageMapViewModel = hiltViewModel()
+) {
+    val context        = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val detections    by viewModel.detections.collectAsStateWithLifecycle()
+    val complaints    by viewModel.complaints.collectAsStateWithLifecycle()
+    val surveyTracks  by viewModel.surveyTracks.collectAsStateWithLifecycle()
+    val userLocation  by viewModel.userLocation.collectAsStateWithLifecycle()
+
+    // Restart location updates when returning from Settings (GPS enabled after launch)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.restartLocationUpdates()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        Configuration.getInstance().apply {
+            userAgentValue = context.packageName
+            osmdroidTileCache = File(context.cacheDir, "osmdroid")
+        }
+    }
+
+    // Reference to the live MapView so FAB and LaunchedEffects can animate it
+    var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+
+    // Focus on a specific complaint coordinate (zoom in close)
+    LaunchedEffect(focusPoint) {
+        if (focusPoint != null) {
+            mapViewRef?.controller?.animateTo(GeoPoint(focusPoint.first, focusPoint.second))
+            mapViewRef?.controller?.setZoom(20.24)
+            onFocusConsumed()
+        }
+    }
+
+    // Zoom to the bounding box of a survey track
+    LaunchedEffect(focusSurveyTrackId, surveyTracks) {
+        if (focusSurveyTrackId != null) {
+            val points = surveyTracks
+                .find { it.courseId == focusSurveyTrackId }
+                ?.points
+                ?.filter { it.latitude != 0.0 || it.longitude != 0.0 }
+                ?.map { GeoPoint(it.latitude, it.longitude) }
+            if (!points.isNullOrEmpty()) {
+                val north = points.maxOf { it.latitude }
+                val south = points.minOf { it.latitude }
+                val east  = points.maxOf { it.longitude }
+                val west  = points.minOf { it.longitude }
+                mapViewRef?.zoomToBoundingBox(BoundingBox(north, east, south, west), true, 120)
+            }
+            onSurveyTrackConsumed()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text(overrideTitle ?: if (onBack == null) "Home" else "Damage Map", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    if (onBack != null) {
+                        TextButton(onClick = onBack) { Text("Back") }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+
+            val hasData = complaints.isNotEmpty() ||
+                    surveyTracks.any { it.points.isNotEmpty() } ||
+                    userLocation != null
+
+            if (!hasData && detections.isEmpty()) {
+                val composition by rememberLottieComposition(LottieCompositionSpec.Asset("Loading_Animation.json"))
+                val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    LottieAnimation(composition, { progress }, modifier = Modifier.size(180.dp))
+                }
+            } else {
+                // Default center: first complaint or survey point or user location
+                val defaultCenter = complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
+                    ?.let { it.latitude to it.longitude }
+                    ?: surveyTracks.firstOrNull { it.points.isNotEmpty() }
+                        ?.points?.firstOrNull()
+                        ?.let { it.latitude to it.longitude }
+                    ?: userLocation
+                    ?: (28.6139 to 77.2090) // fallback: New Delhi
+
+                OsmDroidMap(
+                    modifier        = Modifier.fillMaxSize(),
+                    defaultCenter   = defaultCenter,
+                    detections      = detections,
+                    complaints      = complaints,
+                    surveyTracks    = surveyTracks,
+                    userLocation    = userLocation,
+                    onMapReady      = { mapViewRef = it }
+                )
+            }
+
+            // My Location FAB
+            FloatingActionButton(
+                onClick = {
+                    userLocation?.let { (lat, lng) ->
+                        mapViewRef?.controller?.animateTo(GeoPoint(lat, lng))
+                        mapViewRef?.controller?.setZoom(20.24)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 80.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = Color(USER_LOCATION_COLOR)
+            ) {
+                Icon(Icons.Default.MyLocation, contentDescription = "My Location")
+            }
+
+            // Legend
+            MapLegend(modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 12.dp, bottom = 80.dp))
+        }
+    }
+}
+
+@Composable
+private fun OsmDroidMap(
+    modifier: Modifier,
+    defaultCenter: Pair<Double, Double>,
+    detections: List<DamageDetectionEntity>,
+    complaints: List<ComplaintEntity>,
+    surveyTracks: List<SurveyTrack>,
+    userLocation: Pair<Double, Double>?,
+    onMapReady: (MapView) -> Unit
+) {
+    val context = LocalContext.current
+    val scaleBarRef = remember { mutableStateOf<ScaleBarOverlay?>(null) }
+
+    AndroidView(
+        modifier = modifier,
+        factory  = { ctx ->
+            MapView(ctx).apply {
+                setTileSource(TileSourceFactory.MAPNIK)
+                setMultiTouchControls(true)
+                controller.setZoom(19.23)
+                controller.setCenter(GeoPoint(defaultCenter.first, defaultCenter.second))
+                val density = ctx.resources.displayMetrics.density
+                val offsetPx = (16 * density).toInt()
+                val scaleBar = ScaleBarOverlay(this).apply {
+                    setCentred(false)
+                    setAlignBottom(false)
+                    setScaleBarOffset(offsetPx, offsetPx)
+                }
+                scaleBarRef.value = scaleBar
+                overlays.add(scaleBar)
+                onMapReady(this)
+            }
+        },
+        update = { mapView ->
+            mapView.overlays.clear()
+            // Re-add scale bar first so it renders below markers
+            scaleBarRef.value?.let { mapView.overlays.add(it) }
+
+            // Survey tracks — green dashed polylines
+            surveyTracks.forEach { track ->
+                val geoPoints = track.points
+                    .filter { it.latitude != 0.0 || it.longitude != 0.0 }
+                    .map { GeoPoint(it.latitude, it.longitude) }
+                if (geoPoints.size >= 2) {
+                    val polyline = Polyline(mapView).apply {
+                        setPoints(geoPoints)
+                        title                    = track.courseName
+                        infoWindow               = CenteredInfoWindow(mapView)
+                        outlinePaint.color       = SURVEY_TRACK_COLOR
+                        outlinePaint.strokeWidth = 6f
+                        outlinePaint.pathEffect  = DashPathEffect(floatArrayOf(18f, 10f), 0f)
+                    }
+                    mapView.overlays.add(polyline)
+                }
+            }
+
+            // Complaint markers — blue dots
+            complaints
+                .filter { it.latitude != 0.0 || it.longitude != 0.0 }
+                .forEach { c ->
+                    val marker = Marker(mapView).apply {
+                        position   = GeoPoint(c.latitude, c.longitude)
+                        title      = c.title
+                        infoWindow = CenteredInfoWindow(mapView)
+                        icon       = circleDrawable(context, COMPLAINT_COLOR, 16)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    }
+                    mapView.overlays.add(marker)
+                }
+
+            // User location — orange dot (drawn last so it's on top)
+            userLocation?.let { (lat, lng) ->
+                val marker = Marker(mapView).apply {
+                    position   = GeoPoint(lat, lng)
+                    title      = "You are here"
+                    infoWindow = CenteredInfoWindow(mapView)
+                    icon       = circleDrawable(context, USER_LOCATION_COLOR, 14)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                }
+                mapView.overlays.add(marker)
+            }
+
+            mapView.invalidate()
+        }
+    )
+}
+
+@Composable
+private fun MapLegend(modifier: Modifier = Modifier) {
+    Card(
+        modifier  = modifier,
+        elevation = CardDefaults.cardElevation(4.dp),
+        shape     = RoundedCornerShape(8.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LegendRow(
+                indicator = { ComplaintDot() },
+                label     = "Complaint"
+            )
+            LegendRow(
+                indicator = { SurveyLine() },
+                label     = "Survey Track"
+            )
+            LegendRow(
+                indicator = { UserDot() },
+                label     = "Your Location"
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendRow(indicator: @Composable () -> Unit, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        indicator()
+        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ComplaintDot() {
+    Box(modifier = Modifier
+        .size(12.dp)
+        .background(Color(0xFFFF6F00), CircleShape))
+}
+
+@Composable
+private fun SurveyLine() {
+    // Dashed green line indicator
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) {
+            Box(modifier = Modifier
+                .size(width = 5.dp, height = 3.dp)
+                .background(Color(0xFF43A047), RoundedCornerShape(1.dp)))
+        }
+    }
+}
+
+@Composable
+private fun UserDot() {
+    Box(modifier = Modifier
+        .size(12.dp)
+        .background(Color(0xFF2196F3), CircleShape))
+}
+
+private fun circleDrawable(context: android.content.Context, color: Int, sizeDp: Int): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val size    = (sizeDp * density).toInt().coerceAtLeast(1)
+    val bitmap  = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas  = Canvas(bitmap)
+    val fill    = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    val stroke  = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color  = 0xFFFFFFFF.toInt()
+        style       = Paint.Style.STROKE
+        strokeWidth = (2 * density)
+    }
+    val r = size / 2f
+    canvas.drawCircle(r, r, r - stroke.strokeWidth, fill)
+    canvas.drawCircle(r, r, r - stroke.strokeWidth, stroke)
+    return BitmapDrawable(context.resources, bitmap)
+}

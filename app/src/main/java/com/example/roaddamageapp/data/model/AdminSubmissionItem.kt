@@ -1,0 +1,20 @@
+package com.example.roaddamageapp.data.model
+
+enum class SubmissionType { COMPLAINT, SURVEY }
+
+data class AdminSubmissionItem(
+    val id: String,
+    val type: SubmissionType,
+    val title: String,
+    val submittedBy: String,       // email — primary key combined with title
+    val submittedAt: Long,
+    val status: String,
+    // Complaint-specific (null for surveys)
+    val damageType: String? = null,
+    val hasPhoto: Boolean = false,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    // Survey-specific (null for complaints)
+    val description: String? = null,
+    val hasVideo: Boolean = false
+)
