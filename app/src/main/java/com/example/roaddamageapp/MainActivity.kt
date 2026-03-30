@@ -1,9 +1,12 @@
 package com.example.roaddamageapp
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -29,8 +32,22 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var userPrefsRepo: UserPreferencesRepository
     @Inject lateinit var apiService: ApiService
 
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { /* individual features re-check their own permission at point of use */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Request dangerous permissions upfront on first install so the user
+        // isn't surprised mid-flow (recording, map, complaint photo).
+        val needed = listOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+
+        if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
         // Light status bar icons so they show on the cream background
         WindowCompat.getInsetsController(window, window.decorView)
             .isAppearanceLightStatusBars = true

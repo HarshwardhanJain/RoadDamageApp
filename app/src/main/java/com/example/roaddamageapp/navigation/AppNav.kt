@@ -50,20 +50,25 @@ fun AppNavHost(
     // ViewModels read the correct userId when they are first initialized.
     var startDestination by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        val token = userPrefsRepo.tokenFlow.first()
-        if (token != null) {
-            runCatching { apiService.me() }.onSuccess { me ->
-                userSession.userId        = me.id
-                userSession.userEmail     = me.email
-                userSession.userName      = me.name
-                userSession.userRole      = me.role
-                userSession.userPhone     = me.mobile ?: ""
-                val parts = me.name.trim().split(" ", limit = 2)
-                userSession.userFirstName = parts.getOrElse(0) { "" }
-                userSession.userLastName  = parts.getOrElse(1) { "" }
-            }
+        // Ensure TokenProvider is synced from DataStore before the network call fires.
+        userPrefsRepo.tokenFlow.first()
+        startDestination = try {
+            // Always probe the server. Success means token is valid → go Home.
+            // HttpException (401/403) means server is up but not authenticated → Login.
+            // IOException / SocketTimeoutException means server unreachable → Login.
+            val me = apiService.me()
+            userSession.userId        = me.id
+            userSession.userEmail     = me.email
+            userSession.userName      = me.name
+            userSession.userRole      = me.role
+            userSession.userPhone     = me.mobile ?: ""
+            val parts = me.name.trim().split(" ", limit = 2)
+            userSession.userFirstName = parts.getOrElse(0) { "" }
+            userSession.userLastName  = parts.getOrElse(1) { "" }
+            Routes.Home.route
+        } catch (e: Exception) {
+            Routes.Login.route
         }
-        startDestination = if (token != null) Routes.Home.route else Routes.Login.route
     }
     val dest = startDestination
     if (dest == null) {

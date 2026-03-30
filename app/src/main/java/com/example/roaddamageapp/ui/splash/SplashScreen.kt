@@ -24,7 +24,11 @@ fun SplashScreen() {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .padding(horizontal = 24.dp)
         ) {
             LottieAnimation(
                 composition = composition,
@@ -37,8 +41,8 @@ fun SplashScreen() {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Loading...",
-                style = MaterialTheme.typography.bodySmall,
+                "Connecting to Server...",
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
