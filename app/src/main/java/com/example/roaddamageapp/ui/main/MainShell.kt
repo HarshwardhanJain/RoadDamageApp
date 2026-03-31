@@ -78,11 +78,13 @@ import com.example.roaddamageapp.ui.alerts.AlertsScreen
 import com.example.roaddamageapp.ui.complaint.ComplaintDetailScreen
 import com.example.roaddamageapp.ui.complaint.MyComplaintsScreen
 import com.example.roaddamageapp.ui.complaint.ReportDamageScreen
+import com.example.roaddamageapp.ui.course.CreateCourseScreen
 import com.example.roaddamageapp.ui.course.SurveyDetailScreen
 import com.example.roaddamageapp.ui.home.HomeScreen
 import com.example.roaddamageapp.ui.home.HomeViewModel
 import com.example.roaddamageapp.ui.map.DamageMapScreen
 import com.example.roaddamageapp.ui.profile.ProfileScreen
+import com.example.roaddamageapp.ui.recording.RecordingScreen
 import com.example.roaddamageapp.ui.theme.BrandBlue
 import com.example.roaddamageapp.util.UserSession
 
@@ -115,11 +117,13 @@ private val CITIZEN_TAB_ITEMS = listOf(
     BottomNavItem("profile", R.drawable.profile, "Profile")
 )
 
-// Maps route → 5-slot index in the citizen nav (slot 2 = FAB)
+// Maps route → 5-slot index in the citizen nav (slot 2 = FAB).
+// Routes omitted from this map ("report", "create_course", "recording/{courseId}") keep the
+// bubble on whichever tab was last selected before the user entered those screens.
 private val CITIZEN_ROUTE_TO_SLOT = mapOf(
     "home" to 0,
     "complaints" to 1,
-    "report" to 1,
+    "surveys" to 1,
     "complaints/detail/{complaintId}" to 1,
     "surveys/detail/{courseId}" to 1,
     "alerts" to 3,
@@ -131,7 +135,6 @@ private val CITIZEN_ROUTE_TO_SLOT = mapOf(
 @Composable
 fun MainShell(
     onLogout: () -> Unit,
-    onStartRecording: (Long) -> Unit,
     userSession: UserSession
 ) {
     val context        = LocalContext.current
@@ -172,13 +175,11 @@ fun MainShell(
     if (userSession.userRole == "citizen") {
         CitizenShell(
             onLogout = onLogout,
-            onStartRecording = onStartRecording,
             userSession = userSession
         )
     } else {
         StaffShell(
             onLogout = onLogout,
-            onStartRecording = onStartRecording,
             userSession = userSession
         )
     }
@@ -190,7 +191,6 @@ fun MainShell(
 @Composable
 private fun CitizenShell(
     onLogout: () -> Unit,
-    onStartRecording: (Long) -> Unit,
     userSession: UserSession,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -202,7 +202,15 @@ private fun CitizenShell(
     val innerNav = rememberNavController()
     val backStackEntry by innerNav.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "home"
-    val selectedSlot = CITIZEN_ROUTE_TO_SLOT[currentRoute] ?: 0
+
+    // Bubble stays on the last real tab when entering overlay screens (report, recording, etc.)
+    var lastTabSlot by remember { mutableStateOf(0) }
+    val selectedSlot = CITIZEN_ROUTE_TO_SLOT[currentRoute] ?: lastTabSlot
+    LaunchedEffect(currentRoute) {
+        CITIZEN_ROUTE_TO_SLOT[currentRoute]?.let { lastTabSlot = it }
+    }
+
+    val isFullScreenRoute = currentRoute == "create_course" || currentRoute == "recording/{courseId}"
 
     var showFabSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
@@ -326,7 +334,10 @@ private fun CitizenShell(
             exitTransition  = { fadeOut(animationSpec = tween(80)) },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = BAR_HEIGHT + BUBBLE_RADIUS)
+                .then(
+                    if (!isFullScreenRoute) Modifier.padding(bottom = BAR_HEIGHT + BUBBLE_RADIUS)
+                    else Modifier
+                )
         ) {
             composable("home") {
                 DamageMapScreen(
@@ -362,7 +373,14 @@ private fun CitizenShell(
                 )
             }
             composable("report") {
-                ReportDamageScreen(onBack = { innerNav.popBackStack() })
+                ReportDamageScreen(
+                    onBack = { innerNav.popBackStack() },
+                    onSubmitSuccess = {
+                        innerNav.navigate("complaints") {
+                            popUpTo("report") { inclusive = true }
+                        }
+                    }
+                )
             }
             composable(
                 route = "complaints/detail/{complaintId}",
@@ -392,9 +410,58 @@ private fun CitizenShell(
             composable("profile") {
                 ProfileScreen(userSession = userSession, onLogout = { viewModel.logout() })
             }
+            composable("surveys") {
+                MyComplaintsScreen(
+                    onNewComplaint = { innerNav.navigate("report") },
+                    onBack = null,
+                    initialTab = 1,
+                    onViewOnMap = { lat, lng ->
+                        pendingMapFocus = lat to lng
+                        innerNav.navigate("home") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true; restoreState = true
+                        }
+                    },
+                    onViewTrackOnMap = { courseId ->
+                        pendingSurveyTrackId = courseId
+                        innerNav.navigate("home") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true; restoreState = true
+                        }
+                    },
+                    onEditComplaint = { id -> innerNav.navigate("complaints/detail/$id") },
+                    onEditCourse    = { id -> innerNav.navigate("surveys/detail/$id") }
+                )
+            }
+            composable("create_course") {
+                CreateCourseScreen(
+                    onCourseCreated = { courseId ->
+                        innerNav.navigate("recording/$courseId") {
+                            popUpTo("create_course") { inclusive = true }
+                        }
+                    },
+                    onBack = { innerNav.popBackStack() }
+                )
+            }
+            composable(
+                route = "recording/{courseId}",
+                arguments = listOf(navArgument("courseId") { type = NavType.LongType })
+            ) { back ->
+                val courseId = back.arguments?.getLong("courseId") ?: -1L
+                RecordingScreen(
+                    courseId = courseId,
+                    onBack   = { innerNav.popBackStack() },
+                    onSubmitSuccess = {
+                        innerNav.navigate("surveys") {
+                            popUpTo("home") { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
         }
 
-        CitizenBottomNav(
+        if (!isFullScreenRoute) CitizenBottomNav(
             selectedSlot = selectedSlot,
             modifier = Modifier.align(Alignment.BottomCenter),
             onTabSelected = { slot ->
@@ -415,7 +482,7 @@ private fun CitizenShell(
             onFabClick = { showFabSheet = true }
         )
 
-        if (showFabSheet) {
+        if (!isFullScreenRoute && showFabSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showFabSheet = false },
                 sheetState = sheetState
@@ -469,7 +536,7 @@ private fun CitizenShell(
                                 indication = null
                             ) {
                                 showFabSheet = false
-                                onStartRecording(0L)
+                                innerNav.navigate("create_course")
                             }
                             .padding(horizontal = 24.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -680,7 +747,6 @@ private fun CitizenTabItem(
 @Composable
 private fun StaffShell(
     onLogout: () -> Unit,
-    onStartRecording: (Long) -> Unit,
     userSession: UserSession
 ) {
     val innerNav = rememberNavController()

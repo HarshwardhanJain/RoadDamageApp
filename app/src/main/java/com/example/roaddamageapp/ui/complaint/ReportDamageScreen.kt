@@ -45,6 +45,7 @@ private val DAMAGE_TYPES = listOf("Longitudinal Crack", "Lateral Crack", "Alliga
 @Composable
 fun ReportDamageScreen(
     onBack: () -> Unit,
+    onSubmitSuccess: () -> Unit = onBack,
     viewModel: ComplaintViewModel = hiltViewModel(),
     courseViewModel: CourseViewModel = hiltViewModel()
 ) {
@@ -122,11 +123,11 @@ fun ReportDamageScreen(
         }
     }
 
-    // Navigate back after successful submit
+    // Navigate to submissions after successful submit
     LaunchedEffect(uiState.submitted) {
         if (uiState.submitted) {
             viewModel.onNavigated()
-            onBack()
+            onSubmitSuccess()
         }
     }
 
@@ -134,7 +135,7 @@ fun ReportDamageScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("Report Road Damage") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }
+                navigationIcon = { TextButton(onClick = onBack) { Text("Cancel") } }
             )
         }
     ) { padding ->

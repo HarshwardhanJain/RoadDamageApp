@@ -80,6 +80,7 @@ import java.util.Locale
 fun MyComplaintsScreen(
     onNewComplaint: () -> Unit,
     onBack: (() -> Unit)? = null,
+    initialTab: Int = 0,
     onViewOnMap: ((Double, Double) -> Unit)? = null,
     onViewTrackOnMap: ((Long) -> Unit)? = null,
     onEditComplaint: ((Long) -> Unit)? = null,
@@ -90,7 +91,7 @@ fun MyComplaintsScreen(
     val complaints by viewModel.complaints.collectAsStateWithLifecycle()
     val courses by courseViewModel.courses.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(initialTab) }
 
     val filteredComplaints = remember(complaints, searchQuery) {
         if (searchQuery.isBlank()) complaints

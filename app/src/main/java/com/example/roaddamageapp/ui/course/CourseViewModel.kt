@@ -7,6 +7,7 @@ import com.example.roaddamageapp.data.local.dao.VideoChunkDao
 import com.example.roaddamageapp.data.local.entity.CourseEntity
 import com.example.roaddamageapp.util.UserSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -77,7 +78,17 @@ class CourseViewModel @Inject constructor(
     fun clearSelection() = _selectedIds.update { emptySet() }
 
     fun deleteCourse(course: CourseEntity) {
-        viewModelScope.launch { courseDao.delete(course) }
+        viewModelScope.launch {
+            videoChunkDao.getChunksForCourse(course.id).first().forEach { chunk ->
+                java.io.File(chunk.localFilePath).delete()
+                java.io.File(chunk.gpsFilePath).delete()
+            }
+            courseDao.delete(course)
+        }
+    }
+
+    fun completeCourse(courseId: Long) {
+        viewModelScope.launch { courseDao.updateStatus(courseId, "COMPLETED") }
     }
 
     fun updateCourse(course: CourseEntity, newName: String, newDescription: String) {

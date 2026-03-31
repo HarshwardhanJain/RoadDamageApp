@@ -36,7 +36,7 @@ fun SplashScreen() {
                 modifier = Modifier.size(200.dp)
             )
             Text(
-                "GeoLynk",
+                "Geo Lynk",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )

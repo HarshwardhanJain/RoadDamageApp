@@ -47,7 +47,7 @@ fun CreateCourseScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("New Course") },
+                title = { Text("New Survey") },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text("Cancel") }
                 }
@@ -58,14 +58,14 @@ fun CreateCourseScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .padding(horizontal = 24.dp, vertical = 12.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it; viewModel.clearError() },
-                label = { Text("Course Name *") },
+                label = { Text("Survey Name *") },
                 placeholder = { Text("e.g. NH-44 Morning Run") },
                 singleLine = true,
                 isError = state.error != null || isDuplicateTitle,
@@ -90,8 +90,6 @@ fun CreateCourseScreen(
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
-
             Button(
                 onClick = { viewModel.createCourse(name, description) },
                 enabled = !state.saving && name.isNotBlank() && !isDuplicateTitle,
@@ -104,7 +102,7 @@ fun CreateCourseScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {
-                    Text("Create & Start Recording")
+                    Text("Create & Start Survey")
                 }
             }
         }

@@ -7,19 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.navArgument
 import com.example.roaddamageapp.data.remote.ApiService
 import com.example.roaddamageapp.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.flow.first
 import com.example.roaddamageapp.ui.auth.LoginScreen
 import com.example.roaddamageapp.ui.auth.SignupScreen
-import com.example.roaddamageapp.ui.course.CourseListScreen
-import com.example.roaddamageapp.ui.course.CreateCourseScreen
 import com.example.roaddamageapp.ui.main.MainShell
-import com.example.roaddamageapp.ui.recording.RecordingScreen
 import com.example.roaddamageapp.ui.splash.SplashScreen
 import com.example.roaddamageapp.util.UserSession
 
@@ -104,42 +99,7 @@ fun AppNavHost(
                         popUpTo(0) { inclusive = true }
                     }
                 },
-                onStartRecording = {
-                    // Skip the course list (visible in Submissions) and go directly to create a new survey
-                    navController.navigate(Routes.CreateCourse.route)
-                },
                 userSession = userSession
-            )
-        }
-
-        composable(Routes.CourseList.route) {
-            CourseListScreen(
-                onStartRecording = { courseId ->
-                    navController.navigate(Routes.Recording.withCourse(courseId))
-                },
-                onCreateCourse = { navController.navigate(Routes.CreateCourse.route) },
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.CreateCourse.route) {
-            CreateCourseScreen(
-                onCourseCreated = { courseId ->
-                    navController.popBackStack()
-                    navController.navigate(Routes.Recording.withCourse(courseId))
-                },
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(
-            route = Routes.Recording.route,
-            arguments = listOf(navArgument("courseId") { type = NavType.LongType })
-        ) { backStackEntry ->
-            val courseId = backStackEntry.arguments?.getLong("courseId") ?: -1L
-            RecordingScreen(
-                courseId = courseId,
-                onBack   = { navController.popBackStack() }
             )
         }
     }

@@ -99,6 +99,7 @@ class ComplaintViewModel @Inject constructor(
 
     fun deleteComplaint(complaint: ComplaintEntity) {
         viewModelScope.launch {
+            complaint.localMediaPath?.let { java.io.File(it).delete() }
             runCatching { complaintDao.delete(complaint) }
         }
     }
