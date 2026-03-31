@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.roaddamageapp.data.local.dao.CourseDao
 import com.example.roaddamageapp.data.local.dao.VideoChunkDao
 import com.example.roaddamageapp.data.local.entity.CourseEntity
+import com.example.roaddamageapp.data.model.SurveyCreateRequest
+import com.example.roaddamageapp.data.remote.ApiService
 import com.example.roaddamageapp.util.UserSession
+import com.example.roaddamageapp.worker.UploadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +24,9 @@ import javax.inject.Inject
 class CourseViewModel @Inject constructor(
     private val courseDao: CourseDao,
     private val videoChunkDao: VideoChunkDao,
-    private val userSession: UserSession
+    private val uploadScheduler: UploadScheduler,
+    private val userSession: UserSession,
+    private val apiService: ApiService
 ) : ViewModel() {
 
     data class CreateState(
@@ -46,13 +51,25 @@ class CourseViewModel @Inject constructor(
         viewModelScope.launch {
             _createState.update { it.copy(saving = true, error = null) }
             runCatching {
-                courseDao.insert(
+                // 1. Insert locally so recording can begin regardless of connectivity
+                val localId = courseDao.insert(
                     CourseEntity(
                         name = name.trim(),
                         description = description.trim(),
                         createdByUserId = userSession.userId
                     )
                 )
+                // 2. Register survey on server — best effort; worker will retry if this fails
+                runCatching {
+                    val resp = apiService.createSurvey(
+                        SurveyCreateRequest(
+                            title = name.trim(),
+                            description = description.trim().takeIf { it.isNotEmpty() }
+                        )
+                    )
+                    courseDao.updateServerSurveyId(localId, resp.id)
+                }
+                localId
             }.onSuccess { id ->
                 _createState.update { it.copy(saving = false, savedCourseId = id) }
             }.onFailure { e ->
@@ -84,11 +101,20 @@ class CourseViewModel @Inject constructor(
                 java.io.File(chunk.gpsFilePath).delete()
             }
             courseDao.delete(course)
+            course.serverSurveyId?.let { serverId ->
+                runCatching { apiService.deleteSurvey(serverId) }
+            }
         }
     }
 
     fun completeCourse(courseId: Long) {
-        viewModelScope.launch { courseDao.updateStatus(courseId, "COMPLETED") }
+        viewModelScope.launch {
+            courseDao.updateStatus(courseId, "COMPLETED")
+            // Re-schedule any chunks that failed or had no network during recording
+            videoChunkDao.getChunksForCourse(courseId).first()
+                .filter { it.uploadStatus in listOf("PENDING", "FAILED") }
+                .forEach { chunk -> uploadScheduler.scheduleChunkUpload(chunk.id) }
+        }
     }
 
     fun updateCourse(course: CourseEntity, newName: String, newDescription: String) {

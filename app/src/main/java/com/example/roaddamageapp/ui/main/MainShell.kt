@@ -82,6 +82,7 @@ import com.example.roaddamageapp.ui.course.CreateCourseScreen
 import com.example.roaddamageapp.ui.course.SurveyDetailScreen
 import com.example.roaddamageapp.ui.home.HomeScreen
 import com.example.roaddamageapp.ui.home.HomeViewModel
+import com.example.roaddamageapp.ui.map.AdminMapScreen
 import com.example.roaddamageapp.ui.map.DamageMapScreen
 import com.example.roaddamageapp.ui.profile.ProfileScreen
 import com.example.roaddamageapp.ui.recording.RecordingScreen
@@ -774,7 +775,7 @@ private fun StaffShell(
                 AdminDashboardScreen(adminName = userSession.userName)
             }
             composable("map") {
-                DamageMapScreen(onBack = null, overrideTitle = "Map")
+                AdminMapScreen()
             }
             composable("submissions") {
                 AdminSubmissionsScreen()

@@ -47,7 +47,7 @@ android {
         }
         create("ncu") {
             dimension = "network"
-            buildConfigField("String", "BASE_URL", "\"http://192.168.50.217:8000/\"")
+            buildConfigField("String", "BASE_URL", "\"http://192.168.58.221:8000/\"")
         }
         create("hotspot") {
             dimension = "network"

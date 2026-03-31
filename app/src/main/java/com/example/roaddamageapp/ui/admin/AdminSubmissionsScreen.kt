@@ -25,8 +25,6 @@ import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import com.example.roaddamageapp.data.model.SubmissionType
 import com.example.roaddamageapp.ui.components.FullScreenLoading
 import com.example.roaddamageapp.ui.theme.BrandBlue
-import com.example.roaddamageapp.ui.theme.StatusSuccess
-import com.example.roaddamageapp.ui.theme.StatusWarning
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -232,19 +230,6 @@ private fun AdminSubmissionCard(
     item: AdminSubmissionItem,
     onClick: () -> Unit
 ) {
-    val now     = System.currentTimeMillis()
-    val ageMs   = now - item.submittedAt
-    val ageDays = (ageMs / 86_400_000L).toInt()
-    val ageColor = when {
-        ageDays < 3 -> StatusSuccess
-        ageDays < 7 -> StatusWarning
-        else        -> MaterialTheme.colorScheme.error
-    }
-    val ageLabel = when {
-        ageDays == 0 -> "Today"
-        ageDays == 1 -> "1d ago"
-        else         -> "${ageDays}d ago"
-    }
     val date = remember(item.submittedAt) {
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(item.submittedAt))
     }
@@ -259,67 +244,46 @@ private fun AdminSubmissionCard(
             ),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-
-            // Title + type icon badge
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment     = Alignment.Top
+        Row(
+            modifier          = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left: type icon badge
+            Surface(
+                color = if (item.type == SubmissionType.COMPLAINT)
+                    MaterialTheme.colorScheme.primaryContainer
+                else
+                    MaterialTheme.colorScheme.tertiaryContainer,
+                shape = MaterialTheme.shapes.small
             ) {
+                Icon(
+                    imageVector        = if (item.type == SubmissionType.COMPLAINT)
+                        Icons.Default.CameraAlt else Icons.Default.Videocam,
+                    contentDescription = null,
+                    modifier           = Modifier.padding(6.dp).size(16.dp),
+                    tint               = if (item.type == SubmissionType.COMPLAINT)
+                        BrandBlue else MaterialTheme.colorScheme.tertiary
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            // Centre: title / email / date
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.title,
                     fontWeight = FontWeight.SemiBold,
-                    modifier   = Modifier.weight(1f)
+                    style      = MaterialTheme.typography.bodyMedium,
+                    maxLines   = 1
                 )
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    color = if (item.type == SubmissionType.COMPLAINT)
-                        MaterialTheme.colorScheme.primaryContainer
-                    else
-                        MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Icon(
-                        imageVector        = if (item.type == SubmissionType.COMPLAINT)
-                            Icons.Default.CameraAlt else Icons.Default.Videocam,
-                        contentDescription = null,
-                        modifier           = Modifier.padding(4.dp).size(14.dp),
-                        tint               = if (item.type == SubmissionType.COMPLAINT)
-                            BrandBlue else MaterialTheme.colorScheme.tertiary
-                    )
-                }
-            }
-
-            // Submitter email
-            Text(
-                item.submittedBy,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            // Status chip + age badge + date
-            Row(
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SubmissionStatusChip(item.status)
-
-                Surface(
-                    color = ageColor.copy(alpha = 0.15f),
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        ageLabel,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        style    = MaterialTheme.typography.labelSmall,
-                        color    = ageColor
-                    )
-                }
-
-                Spacer(Modifier.weight(1f))
+                Text(
+                    item.submittedBy,
+                    style    = MaterialTheme.typography.bodySmall,
+                    color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
                 Text(
                     date,
                     style = MaterialTheme.typography.labelSmall,
@@ -327,36 +291,10 @@ private fun AdminSubmissionCard(
                 )
             }
 
-            // Bottom row: damage type / "Survey" label + media indicators
-            Spacer(Modifier.height(4.dp))
-            Row(
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val typeLabel = if (item.type == SubmissionType.COMPLAINT)
-                    (item.damageType ?: "Complaint") else "Survey"
-                Text(
-                    typeLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (item.hasPhoto) {
-                    Icon(
-                        Icons.Default.CameraAlt,
-                        contentDescription = "Has photo",
-                        tint               = BrandBlue,
-                        modifier           = Modifier.size(14.dp)
-                    )
-                }
-                if (item.hasVideo) {
-                    Icon(
-                        Icons.Default.Videocam,
-                        contentDescription = "Has video",
-                        tint               = MaterialTheme.colorScheme.tertiary,
-                        modifier           = Modifier.size(14.dp)
-                    )
-                }
-            }
+            Spacer(Modifier.width(12.dp))
+
+            // Right: status chip
+            SubmissionStatusChip(item.status)
         }
     }
 }

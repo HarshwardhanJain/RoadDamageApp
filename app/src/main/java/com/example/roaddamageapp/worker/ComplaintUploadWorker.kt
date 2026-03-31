@@ -1,24 +1,20 @@
 package com.example.roaddamageapp.worker
 
 import android.content.Context
-import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.roaddamageapp.data.local.dao.ComplaintDao
 import com.example.roaddamageapp.data.local.dao.UploadQueueDao
 import com.example.roaddamageapp.data.remote.ApiService
-import dagger.assisted.Assisted
-import dagger.assisted.AssistedInject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
-@HiltWorker
-class ComplaintUploadWorker @AssistedInject constructor(
-    @Assisted context: Context,
-    @Assisted params: WorkerParameters,
+class ComplaintUploadWorker(
+    context: Context,
+    params: WorkerParameters,
     private val apiService: ApiService,
     private val complaintDao: ComplaintDao,
     private val uploadQueueDao: UploadQueueDao

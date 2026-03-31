@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.roaddamageapp.data.local.dao.ComplaintDao
 import com.example.roaddamageapp.data.local.entity.ComplaintEntity
 import com.example.roaddamageapp.data.location.LocationTracker
+import com.example.roaddamageapp.data.remote.ApiService
 import com.example.roaddamageapp.util.UserSession
 import com.example.roaddamageapp.worker.UploadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +29,7 @@ class ComplaintViewModel @Inject constructor(
     private val uploadScheduler: UploadScheduler,
     private val locationTracker: LocationTracker,
     private val userSession: UserSession,
+    private val apiService: ApiService,
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -100,7 +102,10 @@ class ComplaintViewModel @Inject constructor(
     fun deleteComplaint(complaint: ComplaintEntity) {
         viewModelScope.launch {
             complaint.localMediaPath?.let { java.io.File(it).delete() }
-            runCatching { complaintDao.delete(complaint) }
+            complaintDao.delete(complaint)
+            complaint.serverComplaintId?.let { serverId ->
+                runCatching { apiService.deleteComplaint(serverId) }
+            }
         }
     }
 
@@ -154,7 +159,7 @@ class ComplaintViewModel @Inject constructor(
                         latitude      = lat,
                         longitude     = lng,
                         localMediaPath= s.photoPath,
-                        mediaType     = if (s.photoPath != null) "PHOTO" else null
+                        mediaType     = "PHOTO"
                     )
                 )
                 uploadScheduler.scheduleComplaintUpload(id)

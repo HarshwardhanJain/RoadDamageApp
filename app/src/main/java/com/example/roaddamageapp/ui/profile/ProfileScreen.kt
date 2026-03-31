@@ -286,7 +286,7 @@ fun ProfileScreen(
         )
     }
 
-    val isAdmin = userSession.userRole == "admin"
+    val isAdmin = userSession.userRole == "admin" || userSession.userRole == "super_admin"
 
     if (showDeleteDialog) {
         AlertDialog(

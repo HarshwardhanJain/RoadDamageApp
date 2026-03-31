@@ -1,40 +1,98 @@
 package com.example.roaddamageapp.ui.admin
 
+import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
-import com.example.roaddamageapp.ui.theme.BrandBlue
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val SURVEY_STATUSES = listOf("OPEN", "IN_REVIEW", "RESOLVED", "REJECTED")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminSurveyDetailSheet(
     item: AdminSubmissionItem,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    viewModel: AdminViewModel = hiltViewModel()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showStatusDialog by remember { mutableStateOf(false) }
+    var showVideosSheet  by remember { mutableStateOf(false) }
+
+    if (showStatusDialog) {
+        AlertDialog(
+            onDismissRequest = { showStatusDialog = false },
+            title = { Text("Update Status") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SURVEY_STATUSES.forEach { status ->
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.updateSurveyStatus(item.id, status)
+                                showStatusDialog = false
+                                onDismiss()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = if (item.status == status)
+                                ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                                ) else ButtonDefaults.outlinedButtonColors()
+                        ) { Text(status) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showStatusDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showVideosSheet) {
+        SurveyVideosSheet(
+            surveyId = item.id,
+            onDismiss = { showVideosSheet = false },
+            viewModel = viewModel
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState       = sheetState
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
+            // Header: title + status badge
             Row(
                 modifier              = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -47,19 +105,9 @@ fun AdminSurveyDetailSheet(
                     modifier   = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
-                Surface(
-                    color  = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape  = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        "Survey",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style    = MaterialTheme.typography.labelSmall
-                    )
-                }
+                SurveyStatusBadge(item.status)
             }
 
-            // Submitter email
             Text(
                 item.submittedBy,
                 style = MaterialTheme.typography.bodySmall,
@@ -72,22 +120,7 @@ fun AdminSurveyDetailSheet(
                 SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
                     .format(Date(item.submittedAt))
             }
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Submitted", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(date, style = MaterialTheme.typography.bodySmall)
-            }
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Status", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(item.status, style = MaterialTheme.typography.bodySmall)
-            }
+            SurveyDetailRow("Submitted", date)
 
             if (!item.description.isNullOrBlank()) {
                 HorizontalDivider()
@@ -99,22 +132,195 @@ fun AdminSurveyDetailSheet(
                 Text(item.description, style = MaterialTheme.typography.bodyMedium)
             }
 
-            // Video indicator
             if (item.hasVideo) {
                 HorizontalDivider()
-                Row(
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Default.Videocam, contentDescription = null, tint = BrandBlue)
-                    Text(
-                        "Has Video Recording",
-                        style      = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color      = BrandBlue
+                Button(
+                    onClick  = { showVideosSheet = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors   = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor   = MaterialTheme.colorScheme.onSecondaryContainer
                     )
+                ) {
+                    Icon(Icons.Default.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("View Videos", fontWeight = FontWeight.Medium)
+                }
+            }
+
+            HorizontalDivider()
+
+            Button(
+                onClick  = { showStatusDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Change Status") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SurveyVideosSheet(
+    surveyId: String,
+    onDismiss: () -> Unit,
+    viewModel: AdminViewModel
+) {
+    val videosState by viewModel.surveyVideosState.collectAsStateWithLifecycle()
+    val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(surveyId) { viewModel.loadSurveyVideos(surveyId) }
+    DisposableEffect(Unit) { onDispose { viewModel.clearSurveyVideos() } }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState       = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "Recordings (${videosState.urls.size})",
+                style      = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            HorizontalDivider()
+
+            when {
+                videosState.loading -> {
+                    Box(
+                        modifier         = Modifier.fillMaxWidth().height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) { CircularProgressIndicator() }
+                }
+                videosState.error != null -> {
+                    Text(
+                        "Failed to load videos: ${videosState.error}",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                videosState.urls.isEmpty() -> {
+                    Box(
+                        modifier         = Modifier.fillMaxWidth().height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No recordings available", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                else -> {
+                    videosState.urls.sortedWith(compareBy { it }).forEachIndexed { index, url ->
+                        RemoteVideoChunkPlayer(index = index + 1, url = url)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RemoteVideoChunkPlayer(index: Int, url: String) {
+    val context = LocalContext.current
+    val player  = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+            prepare()
+        }
+    }
+    DisposableEffect(url) { onDispose { player.release() } }
+
+    var showFullscreen by remember { mutableStateOf(false) }
+
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(2.dp),
+        shape     = RoundedCornerShape(10.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                "Video $index",
+                style      = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.height(8.dp))
+            AndroidView(
+                factory  = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = player
+                        useController = true
+                        setFullscreenButtonClickListener { showFullscreen = true }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(8.dp))
+            )
+        }
+    }
+
+    if (showFullscreen) {
+        Dialog(
+            onDismissRequest = { showFullscreen = false },
+            properties       = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            ) {
+                val fullPlayer = remember {
+                    ExoPlayer.Builder(context).build().apply {
+                        setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+                        seekTo(player.currentPosition)
+                        prepare()
+                        playWhenReady = player.isPlaying
+                    }
+                }
+                DisposableEffect(Unit) { onDispose { fullPlayer.release() } }
+                AndroidView(
+                    factory  = { ctx ->
+                        PlayerView(ctx).apply {
+                            this.player = fullPlayer
+                            useController = true
+                            setFullscreenButtonClickListener { showFullscreen = false }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SurveyStatusBadge(status: String) {
+    val color = when (status) {
+        "RESOLVED"  -> MaterialTheme.colorScheme.secondaryContainer
+        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
+        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
+        else        -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    Surface(color = color, shape = MaterialTheme.shapes.small) {
+        Text(
+            status.replace("_", " "),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style    = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+@Composable
+private fun SurveyDetailRow(label: String, value: String) {
+    Row(
+        modifier              = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodySmall)
     }
 }

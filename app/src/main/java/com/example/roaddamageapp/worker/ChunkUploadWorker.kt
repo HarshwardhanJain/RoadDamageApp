@@ -1,26 +1,25 @@
 package com.example.roaddamageapp.worker
 
 import android.content.Context
-import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.example.roaddamageapp.data.local.dao.CourseDao
 import com.example.roaddamageapp.data.local.dao.UploadQueueDao
 import com.example.roaddamageapp.data.local.dao.VideoChunkDao
+import com.example.roaddamageapp.data.model.SurveyCreateRequest
 import com.example.roaddamageapp.data.remote.ApiService
-import dagger.assisted.Assisted
-import dagger.assisted.AssistedInject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
-@HiltWorker
-class ChunkUploadWorker @AssistedInject constructor(
-    @Assisted context: Context,
-    @Assisted params: WorkerParameters,
+class ChunkUploadWorker(
+    context: Context,
+    params: WorkerParameters,
     private val apiService: ApiService,
     private val videoChunkDao: VideoChunkDao,
+    private val courseDao: CourseDao,
     private val uploadQueueDao: UploadQueueDao
 ) : CoroutineWorker(context, params) {
 
@@ -38,7 +37,6 @@ class ChunkUploadWorker @AssistedInject constructor(
         val queueEntry = uploadQueueDao.getById(queueId) ?: return Result.failure()
         val chunk = videoChunkDao.getById(queueEntry.itemId) ?: return Result.failure()
 
-        // Mark in-progress
         uploadQueueDao.updateStatus(queueId, "IN_PROGRESS", id.toString())
         videoChunkDao.updateUploadStatus(chunk.id, "UPLOADING")
 
@@ -51,6 +49,25 @@ class ChunkUploadWorker @AssistedInject constructor(
                 return Result.failure()
             }
 
+            // Resolve the server survey ID — create the survey on the server if not yet done
+            val course = courseDao.getById(chunk.courseId)
+            val surveyId = course?.serverSurveyId ?: run {
+                val resp = runCatching {
+                    apiService.createSurvey(
+                        SurveyCreateRequest(
+                            title = course?.name ?: "Survey ${chunk.courseId}",
+                            description = course?.description?.takeIf { it.isNotEmpty() }
+                        )
+                    )
+                }.getOrNull()
+                if (resp == null) {
+                    markFailed(queueId, chunk.id, "Survey not registered on server and creation failed")
+                    return Result.failure()
+                }
+                courseDao.updateServerSurveyId(chunk.courseId, resp.id)
+                resp.id
+            }
+
             val videoPart = MultipartBody.Part.createFormData(
                 "video", videoFile.name, videoFile.asRequestBody(VIDEO_MEDIA)
             )
@@ -60,23 +77,20 @@ class ChunkUploadWorker @AssistedInject constructor(
                 else "[]".toRequestBody(JSON_MEDIA)
             )
 
-            val response = apiService.uploadChunk(
+            val response = apiService.uploadChunkToSurvey(
+                surveyId        = surveyId,
                 video           = videoPart,
                 gps             = gpsPart,
-                courseId        = chunk.courseId.toString().toRequestBody(TEXT_MEDIA),
                 timeOfDay       = chunk.timeOfDay.toRequestBody(TEXT_MEDIA),
                 recordedAt      = chunk.recordedAt.toString().toRequestBody(TEXT_MEDIA),
                 durationSeconds = chunk.durationSeconds.toString().toRequestBody(TEXT_MEDIA)
             )
 
-            // Success — update DB and clean up queue
             videoChunkDao.markUploaded(chunk.id, serverChunkId = response.chunkId)
             uploadQueueDao.updateStatus(queueId, "DONE", id.toString())
-
             Result.success()
         } catch (e: Exception) {
             android.util.Log.e("ChunkUploadWorker", "Upload failed for chunk ${chunk.id}: ${e.message}", e)
-
             if (runAttemptCount >= 3) {
                 markFailed(queueId, chunk.id, e.message)
                 Result.failure()

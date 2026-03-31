@@ -1,6 +1,7 @@
 package com.example.roaddamageapp.data.remote
 
 import com.example.roaddamageapp.data.model.AdminComplaintResponse
+import com.example.roaddamageapp.data.model.AdminGpsTrackResponse
 import com.example.roaddamageapp.data.model.AdminSurveyResponse
 import com.example.roaddamageapp.data.model.ComplaintDetailResponse
 import com.example.roaddamageapp.data.model.SurveyVideoUrlsResponse
@@ -8,6 +9,8 @@ import com.example.roaddamageapp.data.model.AdminUserResponse
 import com.example.roaddamageapp.data.model.BanUserRequest
 import com.example.roaddamageapp.data.model.ChunkUploadResponse
 import com.example.roaddamageapp.data.model.ComplaintUploadResponse
+import com.example.roaddamageapp.data.model.SurveyCreateRequest
+import com.example.roaddamageapp.data.model.SurveyCreateResponse
 import com.example.roaddamageapp.data.model.GenericMessageResponse
 import com.example.roaddamageapp.data.model.LoginRequest
 import com.example.roaddamageapp.data.model.LoginResponse
@@ -121,9 +124,37 @@ interface ApiService {
     @PATCH("admin/users/{id}/remove-admin")
     suspend fun adminRemoveAdmin(@Path("id") id: String): GenericMessageResponse
 
+    @GET("admin/surveys/{id}/gps-track")
+    suspend fun adminGetSurveyGpsTrack(@Path("id") id: String): AdminGpsTrackResponse
+
+    @PATCH("admin/surveys/{id}/status")
+    suspend fun adminUpdateSurveyStatus(
+        @Path("id") id: String,
+        @Body req: UpdateComplaintStatusRequest
+    ): GenericMessageResponse
+
     // ── Survey upload ─────────────────────────────────────────────────────────
 
-    /** Upload one recorded video chunk + companion GPS JSON. */
+    @DELETE("surveys/{id}")
+    suspend fun deleteSurvey(@Path("id") id: String): GenericMessageResponse
+
+    /** Create a new survey record on the server (call once when course is created). */
+    @POST("surveys")
+    suspend fun createSurvey(@Body req: SurveyCreateRequest): SurveyCreateResponse
+
+    /** Upload one recorded video chunk + companion GPS JSON linked to a server survey. */
+    @Multipart
+    @POST("surveys/{surveyId}/chunks")
+    suspend fun uploadChunkToSurvey(
+        @Path("surveyId") surveyId: String,
+        @Part video: MultipartBody.Part,
+        @Part gps: MultipartBody.Part?,
+        @Part("time_of_day") timeOfDay: RequestBody,
+        @Part("recorded_at") recordedAt: RequestBody,
+        @Part("duration_seconds") durationSeconds: RequestBody
+    ): ChunkUploadResponse
+
+    /** Legacy chunk upload — kept for backward compat, does NOT create a DB record. */
     @Multipart
     @POST("surveys/chunks")
     suspend fun uploadChunk(

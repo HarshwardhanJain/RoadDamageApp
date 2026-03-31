@@ -3,8 +3,8 @@ package com.example.roaddamageapp
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.example.roaddamageapp.worker.RoadWorkerFactory
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -12,7 +12,7 @@ import javax.inject.Inject
 class RoadDamageApp : Application(), Configuration.Provider {
 
     @Inject
-    lateinit var workerFactory: HiltWorkerFactory
+    lateinit var workerFactory: RoadWorkerFactory
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

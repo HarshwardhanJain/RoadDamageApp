@@ -134,6 +134,36 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    fun updateSurveyStatus(id: String, newStatus: String) {
+        viewModelScope.launch {
+            runCatching { apiService.adminUpdateSurveyStatus(id, UpdateComplaintStatusRequest(newStatus)) }
+                .onSuccess { loadSubmissions() }
+                .onFailure { e -> _submissionsState.update { it.copy(error = e.message) } }
+        }
+    }
+
+    // ── Survey videos ─────────────────────────────────────────────────────────
+
+    data class SurveyVideosState(
+        val loading: Boolean = false,
+        val urls: List<String> = emptyList(),
+        val error: String? = null
+    )
+
+    private val _surveyVideosState = MutableStateFlow(SurveyVideosState())
+    val surveyVideosState: StateFlow<SurveyVideosState> = _surveyVideosState.asStateFlow()
+
+    fun loadSurveyVideos(surveyId: String) {
+        viewModelScope.launch {
+            _surveyVideosState.update { it.copy(loading = true, error = null) }
+            runCatching { apiService.getSurveyVideoUrls(surveyId) }
+                .onSuccess { resp -> _surveyVideosState.update { it.copy(loading = false, urls = resp.urls) } }
+                .onFailure { e -> _surveyVideosState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun clearSurveyVideos() = _surveyVideosState.update { SurveyVideosState() }
+
     // ── Complaint detail (for photo loading in detail sheet) ──────────────────
 
     data class ComplaintDetailState(

@@ -42,15 +42,16 @@ fun AdminDashboardScreen(
         viewModel.loadUsers()
     }
 
-    val complaints    = submissionsState.items.filter { it.type == SubmissionType.COMPLAINT }
-    val totalCount    = submissionsState.items.size
-    val openCount     = complaints.count { it.status == "OPEN" }
-    val resolvedCount = complaints.count { it.status == "RESOLVED" }
-    val usersCount    = usersState.users.size
+    val complaints      = submissionsState.items.filter { it.type == SubmissionType.COMPLAINT }
+    val surveys         = submissionsState.items.filter { it.type == SubmissionType.SURVEY }
+    val complaintsCount = complaints.size
+    val surveysCount    = surveys.size
+    val totalCount      = complaintsCount + surveysCount
+    val usersCount      = usersState.users.size
 
-    val now = System.currentTimeMillis()
+    val now          = System.currentTimeMillis()
     val overdueCount = complaints.count {
-        it.status == "OPEN" && (now - it.submittedAt) > 7 * 86_400_000L
+        it.status in listOf("OPEN", "IN_REVIEW") && (now - it.submittedAt) > 7 * 86_400_000L
     }
 
     val damageTypeBreakdown = complaints
@@ -94,8 +95,8 @@ fun AdminDashboardScreen(
                     modifier  = Modifier.weight(1f)
                 )
                 StatCard(
-                    label     = "Open",
-                    value     = openCount.toString(),
+                    label     = "Complaints",
+                    value     = complaintsCount.toString(),
                     icon      = painterResource(R.drawable.reports),
                     iconColor = StatusWarning,
                     bgColor   = AmberContainer,
@@ -108,8 +109,8 @@ fun AdminDashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatCard(
-                    label     = "Resolved",
-                    value     = resolvedCount.toString(),
+                    label     = "Surveys",
+                    value     = surveysCount.toString(),
                     icon      = painterResource(R.drawable.tick),
                     iconColor = StatusSuccess,
                     bgColor   = GreenContainer,

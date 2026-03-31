@@ -17,5 +17,7 @@ data class CourseEntity(
     /** epoch millis */
     val createdAt: Long = System.currentTimeMillis(),
     /** ACTIVE | COMPLETED | UPLOADING */
-    val status: String = "ACTIVE"
+    val status: String = "ACTIVE",
+    /** Server-assigned UUID after successful POST /surveys, null until then */
+    val serverSurveyId: String? = null
 )
