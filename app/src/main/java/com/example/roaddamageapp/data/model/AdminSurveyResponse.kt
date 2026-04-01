@@ -6,6 +6,7 @@ data class AdminSurveyResponse(
     val description: String? = null,
     val submittedBy: String,
     val submittedAt: Long,
-    val status: String,
-    val hasVideo: Boolean = false
+    val status: String,         // OPEN | IN_REVIEW | APPROVED | REJECTED
+    val hasVideo: Boolean = false,
+    val detection: DetectionResultResponse? = null  // null while IN_REVIEW or not yet submitted
 )

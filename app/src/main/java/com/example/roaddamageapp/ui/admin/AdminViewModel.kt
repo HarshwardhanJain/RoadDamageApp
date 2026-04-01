@@ -7,11 +7,12 @@ import com.example.roaddamageapp.data.model.AdminUserResponse
 import com.example.roaddamageapp.data.model.BanUserRequest
 import com.example.roaddamageapp.data.model.ComplaintDetailResponse
 import com.example.roaddamageapp.data.model.SubmissionType
-import com.example.roaddamageapp.data.model.UpdateComplaintStatusRequest
 import com.example.roaddamageapp.data.model.WarnUserRequest
 import com.example.roaddamageapp.data.remote.ApiService
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,8 @@ class AdminViewModel @Inject constructor(
 
     private val _submissionsState = MutableStateFlow(SubmissionsState())
     val submissionsState: StateFlow<SubmissionsState> = _submissionsState.asStateFlow()
+
+    private var pollingJob: Job? = null
 
     val filteredSubmissions get() = _submissionsState.value.let { s ->
         var list = s.items
@@ -99,7 +102,8 @@ class AdminViewModel @Inject constructor(
                     damageType  = c.damageType,
                     hasPhoto    = c.hasPhoto,
                     latitude    = c.latitude,
-                    longitude   = c.longitude
+                    longitude   = c.longitude,
+                    detection   = c.detection
                 )
             }
 
@@ -112,13 +116,30 @@ class AdminViewModel @Inject constructor(
                     submittedAt = s.submittedAt,
                     status      = s.status,
                     description = s.description,
-                    hasVideo    = s.hasVideo
+                    hasVideo    = s.hasVideo,
+                    detection   = s.detection
                 )
             }
 
             val merged = (complaintItems + surveyItems).sortedByDescending { it.submittedAt }
             _submissionsState.update { it.copy(loading = false, items = merged) }
+            schedulePollingIfNeeded(merged)
         }
+    }
+
+    private fun schedulePollingIfNeeded(items: List<AdminSubmissionItem>) {
+        pollingJob?.cancel()
+        if (items.any { it.status == "IN_REVIEW" }) {
+            pollingJob = viewModelScope.launch {
+                delay(8_000)
+                loadSubmissions()
+            }
+        }
+    }
+
+    fun stopPolling() {
+        pollingJob?.cancel()
+        pollingJob = null
     }
 
     fun setSubmissionsSearch(q: String)     = _submissionsState.update { it.copy(searchQuery = q) }
@@ -126,17 +147,9 @@ class AdminViewModel @Inject constructor(
     fun setTypeFilter(type: String?)        = _submissionsState.update { it.copy(typeFilter = if (it.typeFilter == type) null else type) }
     fun setStatusFilter(status: String?)    = _submissionsState.update { it.copy(statusFilter = if (it.statusFilter == status) null else status) }
 
-    fun updateComplaintStatus(id: String, newStatus: String) {
+    fun finalizeSurvey(surveyId: String) {
         viewModelScope.launch {
-            runCatching { apiService.adminUpdateComplaintStatus(id, UpdateComplaintStatusRequest(newStatus)) }
-                .onSuccess { loadSubmissions() }
-                .onFailure { e -> _submissionsState.update { it.copy(error = e.message) } }
-        }
-    }
-
-    fun updateSurveyStatus(id: String, newStatus: String) {
-        viewModelScope.launch {
-            runCatching { apiService.adminUpdateSurveyStatus(id, UpdateComplaintStatusRequest(newStatus)) }
+            runCatching { apiService.finalizeSurvey(surveyId) }
                 .onSuccess { loadSubmissions() }
                 .onFailure { e -> _submissionsState.update { it.copy(error = e.message) } }
         }

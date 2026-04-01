@@ -34,8 +34,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val COMPLAINT_STATUSES = listOf("OPEN", "IN_REVIEW", "RESOLVED", "REJECTED")
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminComplaintDetailSheet(
@@ -45,7 +43,6 @@ fun AdminComplaintDetailSheet(
 ) {
     val detailState by viewModel.complaintDetailState.collectAsStateWithLifecycle()
     val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showStatusDialog  by remember { mutableStateOf(false) }
     var showFullscreenImg by remember { mutableStateOf(false) }
 
     LaunchedEffect(item.id) {
@@ -54,35 +51,6 @@ fun AdminComplaintDetailSheet(
 
     DisposableEffect(Unit) {
         onDispose { viewModel.clearComplaintDetail() }
-    }
-
-    if (showStatusDialog) {
-        AlertDialog(
-            onDismissRequest = { showStatusDialog = false },
-            title = { Text("Update Status") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    COMPLAINT_STATUSES.forEach { status ->
-                        OutlinedButton(
-                            onClick  = {
-                                viewModel.updateComplaintStatus(item.id, status)
-                                showStatusDialog = false
-                                onDismiss()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors   = if (item.status == status)
-                                ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                                ) else ButtonDefaults.outlinedButtonColors()
-                        ) { Text(status) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showStatusDialog = false }) { Text("Cancel") }
-            }
-        )
     }
 
     if (showFullscreenImg && detailState.detail?.mediaUrl != null) {
@@ -243,12 +211,61 @@ fun AdminComplaintDetailSheet(
                 }
             }
 
+            // AI Analysis section
             HorizontalDivider()
+            Text(
+                "AI Analysis",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val detection = item.detection
+            if (detection != null) {
+                if (detection.detected) {
+                    detection.annotatedImageUrl?.let { url ->
+                        AsyncImage(
+                            model              = url,
+                            contentDescription = "AI annotated image",
+                            contentScale       = ContentScale.Crop,
+                            modifier           = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                        )
+                    }
+                    LabelValueRow("Damage Found", "Yes")
+                    LabelValueRow("Type", detection.bestDamageType ?: "Unknown")
+                    LabelValueRow("Severity", detection.severity ?: "Unknown")
+                    LabelValueRow(
+                        "Confidence",
+                        "%.0f%%".format((detection.bestConfidence ?: 0f) * 100)
+                    )
+                    LabelValueRow("Detections", "${detection.detectionCount}")
+                } else {
+                    Text(
+                        "No road damage detected by AI model",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (item.status == "IN_REVIEW") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        "AI analysis in progress...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Text(
+                    if (item.hasPhoto) "Analysis not available" else "No photo — analysis skipped",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-            Button(
-                onClick  = { showStatusDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Change Status", style = MaterialTheme.typography.labelMedium) }
         }
     }
 }
@@ -268,7 +285,7 @@ private fun LabelValueRow(label: String, value: String) {
 @Composable
 private fun StatusBadge(status: String) {
     val color = when (status) {
-        "RESOLVED"  -> MaterialTheme.colorScheme.secondaryContainer
+        "APPROVED"  -> MaterialTheme.colorScheme.primaryContainer
         "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
         "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
         else        -> MaterialTheme.colorScheme.surfaceVariant

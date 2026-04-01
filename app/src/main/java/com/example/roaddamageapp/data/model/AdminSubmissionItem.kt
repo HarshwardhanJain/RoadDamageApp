@@ -16,5 +16,7 @@ data class AdminSubmissionItem(
     val longitude: Double? = null,
     // Survey-specific (null for complaints)
     val description: String? = null,
-    val hasVideo: Boolean = false
+    val hasVideo: Boolean = false,
+    // AI detection result — null while IN_REVIEW or not yet processed
+    val detection: DetectionResultResponse? = null
 )

@@ -38,7 +38,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val STATUS_FILTERS = listOf("OPEN", "IN_REVIEW", "RESOLVED", "REJECTED")
+private val STATUS_FILTERS = listOf("OPEN", "IN_REVIEW", "APPROVED", "REJECTED")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +64,13 @@ fun AdminSubmissionsScreen(
     LaunchedEffect(selectedTab) { searchQuery = "" }
 
     val allItems = state.items
+
+    // Keep the open detail sheet in sync when polling refreshes the list
+    LaunchedEffect(allItems) {
+        selectedItem?.let { current ->
+            selectedItem = allItems.find { it.id == current.id && it.type == current.type }
+        }
+    }
 
     val visibleItems = remember(allItems, selectedTab, searchQuery, complaintStatus, surveyStatus) {
         val typeFilter   = if (selectedTab == 0) SubmissionType.COMPLAINT else SubmissionType.SURVEY
@@ -341,7 +348,7 @@ private fun AdminSubmissionCard(
                             Button(
                                 onClick  = {
                                     if (hasMapLocation) {
-                                        onViewOnMap?.invoke(item.latitude!!, item.longitude!!)
+                                        onViewOnMap?.invoke(item.latitude ?: 0.0, item.longitude ?: 0.0)
                                     } else {
                                         onViewSurveyOnMap?.invoke(item.id)
                                     }
@@ -381,7 +388,7 @@ private fun AdminSubmissionCard(
 @Composable
 private fun SubmissionStatusChip(status: String) {
     val color = when (status) {
-        "RESOLVED"  -> MaterialTheme.colorScheme.secondaryContainer
+        "APPROVED"  -> MaterialTheme.colorScheme.primaryContainer
         "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
         "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
         else        -> MaterialTheme.colorScheme.surfaceVariant

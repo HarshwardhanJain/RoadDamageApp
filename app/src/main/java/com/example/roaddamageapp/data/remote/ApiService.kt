@@ -154,6 +154,13 @@ interface ApiService {
         @Part("duration_seconds") durationSeconds: RequestBody
     ): ChunkUploadResponse
 
+    /**
+     * Call after all chunks have been uploaded to trigger AI damage detection.
+     * Sets survey status to IN_REVIEW on the server.
+     */
+    @POST("surveys/{surveyId}/finalize")
+    suspend fun finalizeSurvey(@Path("surveyId") surveyId: String): GenericMessageResponse
+
     /** Legacy chunk upload — kept for backward compat, does NOT create a DB record. */
     @Multipart
     @POST("surveys/chunks")

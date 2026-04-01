@@ -31,13 +31,12 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
+import coil.compose.AsyncImage
 import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private val SURVEY_STATUSES = listOf("OPEN", "IN_REVIEW", "RESOLVED", "REJECTED")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,37 +46,7 @@ fun AdminSurveyDetailSheet(
     viewModel: AdminViewModel = hiltViewModel()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showStatusDialog by remember { mutableStateOf(false) }
-    var showVideosSheet  by remember { mutableStateOf(false) }
-
-    if (showStatusDialog) {
-        AlertDialog(
-            onDismissRequest = { showStatusDialog = false },
-            title = { Text("Update Status") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SURVEY_STATUSES.forEach { status ->
-                        OutlinedButton(
-                            onClick = {
-                                viewModel.updateSurveyStatus(item.id, status)
-                                showStatusDialog = false
-                                onDismiss()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = if (item.status == status)
-                                ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                                ) else ButtonDefaults.outlinedButtonColors()
-                        ) { Text(status) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showStatusDialog = false }) { Text("Cancel") }
-            }
-        )
-    }
+    var showVideosSheet by remember { mutableStateOf(false) }
 
     if (showVideosSheet) {
         SurveyVideosSheet(
@@ -155,12 +124,75 @@ fun AdminSurveyDetailSheet(
                 }
             }
 
-            HorizontalDivider()
+            // Submit for AI analysis (only available when OPEN and has video)
+            if (item.status == "OPEN" && item.hasVideo) {
+                HorizontalDivider()
+                Button(
+                    onClick  = { viewModel.finalizeSurvey(item.id); onDismiss() },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors   = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                ) { Text("Submit for AI Analysis", fontWeight = FontWeight.Medium) }
+            }
 
-            Button(
-                onClick  = { showStatusDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Change Status", style = MaterialTheme.typography.labelMedium) }
+            // AI Analysis section
+            HorizontalDivider()
+            Text(
+                "AI Analysis",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val detection = item.detection
+            if (detection != null) {
+                if (detection.detected) {
+                    detection.annotatedImageUrl?.let { url ->
+                        AsyncImage(
+                            model              = url,
+                            contentDescription = "Best frame with damage detected",
+                            contentScale       = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier           = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                        )
+                    }
+                    SurveyDetailRow("Damage Found", "Yes")
+                    SurveyDetailRow("Type", detection.bestDamageType ?: "Unknown")
+                    SurveyDetailRow("Severity", detection.severity ?: "Unknown")
+                    SurveyDetailRow(
+                        "Confidence",
+                        "%.0f%%".format((detection.bestConfidence ?: 0f) * 100)
+                    )
+                    SurveyDetailRow("Total Detections", "${detection.detectionCount}")
+                    detection.framesProcessed?.let { SurveyDetailRow("Frames Analysed", "$it") }
+                } else {
+                    Text(
+                        "No road damage detected across all video frames",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (item.status == "IN_REVIEW") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        "AI analysis in progress...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Text(
+                    if (item.hasVideo) "Press 'Submit for AI Analysis' to start" else "No video uploaded yet",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
         }
     }
 }
@@ -310,7 +342,7 @@ private fun RemoteVideoChunkPlayer(index: Int, url: String) {
 @Composable
 private fun SurveyStatusBadge(status: String) {
     val color = when (status) {
-        "RESOLVED"  -> MaterialTheme.colorScheme.secondaryContainer
+        "APPROVED"  -> MaterialTheme.colorScheme.primaryContainer
         "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
         "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
         else        -> MaterialTheme.colorScheme.surfaceVariant
