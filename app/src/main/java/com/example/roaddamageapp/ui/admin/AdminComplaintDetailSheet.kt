@@ -24,6 +24,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -208,10 +213,14 @@ fun AdminComplaintDetailSheet(
                 )
                 when {
                     detailState.loading -> {
+                        val composition by rememberLottieComposition(LottieCompositionSpec.Asset("Loading_Animation.json"))
+                        val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
                         Box(
-                            modifier            = Modifier.fillMaxWidth().height(200.dp),
-                            contentAlignment    = Alignment.Center
-                        ) { CircularProgressIndicator() }
+                            modifier         = Modifier.fillMaxWidth().height(200.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LottieAnimation(composition, { progress }, modifier = Modifier.size(120.dp))
+                        }
                     }
                     detailState.detail?.mediaUrl != null -> {
                         AsyncImage(

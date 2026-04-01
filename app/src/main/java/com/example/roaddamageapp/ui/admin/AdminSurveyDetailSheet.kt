@@ -26,6 +26,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import java.text.SimpleDateFormat
@@ -194,10 +199,14 @@ private fun SurveyVideosSheet(
 
             when {
                 videosState.loading -> {
+                    val composition by rememberLottieComposition(LottieCompositionSpec.Asset("Loading_Animation.json"))
+                    val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
                     Box(
                         modifier         = Modifier.fillMaxWidth().height(120.dp),
                         contentAlignment = Alignment.Center
-                    ) { CircularProgressIndicator() }
+                    ) {
+                        LottieAnimation(composition, { progress }, modifier = Modifier.size(80.dp))
+                    }
                 }
                 videosState.error != null -> {
                     Text(

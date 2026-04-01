@@ -26,6 +26,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roaddamageapp.data.model.AdminComplaintResponse
 import com.example.roaddamageapp.data.model.AdminGpsTrackResponse
+import com.example.roaddamageapp.ui.components.FullScreenLoading
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -118,7 +119,7 @@ fun AdminMapScreen(
             val locationReady = userLocation != null || locationTimedOut
 
             if (!locationReady || (state.loading && state.complaints.isEmpty() && state.surveyTracks.isEmpty())) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                FullScreenLoading()
             } else {
                 val defaultCenter = userLocation
                     ?: state.complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
