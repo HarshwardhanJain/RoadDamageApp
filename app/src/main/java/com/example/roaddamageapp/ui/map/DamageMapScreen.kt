@@ -88,6 +88,13 @@ fun DamageMapScreen(
     // Reference to the live MapView so FAB and LaunchedEffects can animate it
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
 
+    // Wait for GPS before revealing the map; time out after 8 s so GPS-denied users still see the map
+    var locationTimedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(8_000)
+        locationTimedOut = true
+    }
+
     // Focus on a specific complaint coordinate (zoom in close)
     LaunchedEffect(focusPoint) {
         if (focusPoint != null) {
@@ -130,24 +137,22 @@ fun DamageMapScreen(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
 
-            val hasData = complaints.isNotEmpty() ||
-                    surveyTracks.any { it.points.isNotEmpty() } ||
-                    userLocation != null
+            val locationReady = userLocation != null || locationTimedOut
 
-            if (!hasData && detections.isEmpty()) {
+            if (!locationReady) {
                 val composition by rememberLottieComposition(LottieCompositionSpec.Asset("Loading_Animation.json"))
                 val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     LottieAnimation(composition, { progress }, modifier = Modifier.size(180.dp))
                 }
             } else {
-                // Default center: first complaint or survey point or user location
-                val defaultCenter = complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
-                    ?.let { it.latitude to it.longitude }
+                // Default center: user location first, then first complaint/survey, then Delhi
+                val defaultCenter = userLocation
+                    ?: complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
+                        ?.let { it.latitude to it.longitude }
                     ?: surveyTracks.firstOrNull { it.points.isNotEmpty() }
                         ?.points?.firstOrNull()
                         ?.let { it.latitude to it.longitude }
-                    ?: userLocation
                     ?: (28.6139 to 77.2090) // fallback: New Delhi
 
                 OsmDroidMap(

@@ -733,7 +733,7 @@ private fun CitizenTabItem(
                 Icon(
                     painter = painterResource(id = item.iconRes),
                     contentDescription = item.label,
-                    tint = Color.Black,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.height(2.dp))

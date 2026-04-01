@@ -61,6 +61,13 @@ fun AdminMapScreen(
 
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
 
+    // Wait for GPS before revealing the map; time out after 8 s so GPS-denied users still see the map
+    var locationTimedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(8_000)
+        locationTimedOut = true
+    }
+
     // Focus on a complaint coordinate
     LaunchedEffect(focusPoint) {
         if (focusPoint != null) {
@@ -108,17 +115,18 @@ fun AdminMapScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (state.loading && state.complaints.isEmpty() && state.surveyTracks.isEmpty()) {
+            val locationReady = userLocation != null || locationTimedOut
+
+            if (!locationReady || (state.loading && state.complaints.isEmpty() && state.surveyTracks.isEmpty())) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else {
-                val defaultCenter =
-                    state.complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
+                val defaultCenter = userLocation
+                    ?: state.complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
                         ?.let { it.latitude to it.longitude }
-                        ?: state.surveyTracks.firstOrNull { it.points.isNotEmpty() }
-                            ?.points?.firstOrNull()
-                            ?.let { it.lat to it.lng }
-                        ?: userLocation
-                        ?: (28.6139 to 77.2090)
+                    ?: state.surveyTracks.firstOrNull { it.points.isNotEmpty() }
+                        ?.points?.firstOrNull()
+                        ?.let { it.lat to it.lng }
+                    ?: (28.6139 to 77.2090)
 
                 AdminOsmMap(
                     modifier      = Modifier.fillMaxSize(),
@@ -193,7 +201,7 @@ private fun AdminOsmMap(
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
                 setMultiTouchControls(true)
-                controller.setZoom(12.0)
+                controller.setZoom(19.23)
                 controller.setCenter(GeoPoint(defaultCenter.first, defaultCenter.second))
                 val density  = ctx.resources.displayMetrics.density
                 val offsetPx = (16 * density).toInt()
