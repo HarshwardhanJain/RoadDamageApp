@@ -755,6 +755,9 @@ private fun StaffShell(
     val currentRoute = backStackEntry?.destination?.route ?: "home"
     val selectedIndex = STAFF_NAV_ITEMS.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
 
+    var pendingAdminMapFocus       by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var pendingAdminSurveyTrackId  by remember { mutableStateOf<String?>(null) }
+
     fun navTo(route: String) {
         innerNav.navigate(route) {
             popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
@@ -775,10 +778,32 @@ private fun StaffShell(
                 AdminDashboardScreen(adminName = userSession.userName)
             }
             composable("map") {
-                AdminMapScreen()
+                AdminMapScreen(
+                    focusPoint        = pendingAdminMapFocus,
+                    onFocusConsumed   = { pendingAdminMapFocus = null },
+                    focusSurveyId     = pendingAdminSurveyTrackId,
+                    onSurveyConsumed  = { pendingAdminSurveyTrackId = null }
+                )
             }
             composable("submissions") {
-                AdminSubmissionsScreen()
+                AdminSubmissionsScreen(
+                    onViewOnMap = { lat, lng ->
+                        pendingAdminMapFocus = lat to lng
+                        innerNav.navigate("map") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState    = true
+                        }
+                    },
+                    onViewSurveyOnMap = { surveyId ->
+                        pendingAdminSurveyTrackId = surveyId
+                        innerNav.navigate("map") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState    = true
+                        }
+                    }
+                )
             }
             composable("admin_users") {
                 AdminUsersScreen(

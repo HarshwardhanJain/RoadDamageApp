@@ -42,6 +42,10 @@ private val USER_LOCATION_COLOR = 0xFF2196F3.toInt()
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminMapScreen(
+    focusPoint: Pair<Double, Double>? = null,
+    onFocusConsumed: () -> Unit = {},
+    focusSurveyId: String? = null,
+    onSurveyConsumed: () -> Unit = {},
     viewModel: AdminMapViewModel = hiltViewModel()
 ) {
     val context      = LocalContext.current
@@ -56,6 +60,36 @@ fun AdminMapScreen(
     }
 
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+
+    // Focus on a complaint coordinate
+    LaunchedEffect(focusPoint) {
+        if (focusPoint != null) {
+            mapViewRef?.controller?.animateTo(GeoPoint(focusPoint.first, focusPoint.second))
+            mapViewRef?.controller?.setZoom(20.24)
+            onFocusConsumed()
+        }
+    }
+
+    // Zoom to a survey track bounding box
+    LaunchedEffect(focusSurveyId, state.surveyTracks) {
+        if (focusSurveyId != null) {
+            val points = state.surveyTracks
+                .find { it.surveyId == focusSurveyId }
+                ?.points
+                ?.filter { it.lat != 0.0 || it.lng != 0.0 }
+                ?.map { GeoPoint(it.lat, it.lng) }
+            if (!points.isNullOrEmpty()) {
+                val north = points.maxOf { it.latitude }
+                val south = points.minOf { it.latitude }
+                val east  = points.maxOf { it.longitude }
+                val west  = points.minOf { it.longitude }
+                mapViewRef?.zoomToBoundingBox(
+                    org.osmdroid.util.BoundingBox(north, east, south, west), true, 120
+                )
+            }
+            onSurveyConsumed()
+        }
+    }
 
     Scaffold(
         topBar = {

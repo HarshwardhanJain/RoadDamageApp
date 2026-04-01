@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -25,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -142,7 +144,7 @@ fun AdminSurveyDetailSheet(
                         contentColor   = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 ) {
-                    Icon(Icons.Default.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painter = painterResource(id = R.drawable.video), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("View Videos", fontWeight = FontWeight.Medium)
                 }
@@ -153,7 +155,7 @@ fun AdminSurveyDetailSheet(
             Button(
                 onClick  = { showStatusDialog = true },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Change Status") }
+            ) { Text("Change Status", style = MaterialTheme.typography.labelMedium) }
         }
     }
 }

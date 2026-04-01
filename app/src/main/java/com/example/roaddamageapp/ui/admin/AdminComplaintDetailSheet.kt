@@ -1,15 +1,26 @@
 package com.example.roaddamageapp.ui.admin
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -29,7 +40,8 @@ fun AdminComplaintDetailSheet(
 ) {
     val detailState by viewModel.complaintDetailState.collectAsStateWithLifecycle()
     val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showStatusDialog by remember { mutableStateOf(false) }
+    var showStatusDialog  by remember { mutableStateOf(false) }
+    var showFullscreenImg by remember { mutableStateOf(false) }
 
     LaunchedEffect(item.id) {
         viewModel.loadComplaintDetail(item.id)
@@ -66,6 +78,64 @@ fun AdminComplaintDetailSheet(
                 TextButton(onClick = { showStatusDialog = false }) { Text("Cancel") }
             }
         )
+    }
+
+    if (showFullscreenImg && detailState.detail?.mediaUrl != null) {
+        Dialog(
+            onDismissRequest = { showFullscreenImg = false },
+            properties       = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnBackPress      = true,
+                dismissOnClickOutside   = false
+            )
+        ) {
+            var scale     by remember { mutableStateOf(1f) }
+            var offset    by remember { mutableStateOf(Offset.Zero) }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 6f)
+                            // Clamp pan so the image can't be dragged beyond its edges
+                            val maxX = (size.width  * (scale - 1f)) / 2f
+                            val maxY = (size.height * (scale - 1f)) / 2f
+                            offset = Offset(
+                                x = (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                y = (offset.y + pan.y).coerceIn(-maxY, maxY)
+                            )
+                        }
+                    }
+            ) {
+                AsyncImage(
+                    model              = detailState.detail!!.mediaUrl,
+                    contentDescription = "Complaint photo fullscreen",
+                    contentScale       = ContentScale.Fit,
+                    modifier           = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(
+                            scaleX        = scale,
+                            scaleY        = scale,
+                            translationX  = offset.x,
+                            translationY  = offset.y
+                        )
+                )
+                IconButton(
+                    onClick  = { showFullscreenImg = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint               = Color.White
+                    )
+                }
+            }
+        }
     }
 
     ModalBottomSheet(
@@ -148,7 +218,10 @@ fun AdminComplaintDetailSheet(
                             model               = detailState.detail!!.mediaUrl,
                             contentDescription  = "Complaint photo",
                             contentScale        = ContentScale.Crop,
-                            modifier            = Modifier.fillMaxWidth().height(220.dp)
+                            modifier            = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .clickable { showFullscreenImg = true }
                         )
                     }
                     else -> {
@@ -166,7 +239,7 @@ fun AdminComplaintDetailSheet(
             Button(
                 onClick  = { showStatusDialog = true },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Change Status") }
+            ) { Text("Change Status", style = MaterialTheme.typography.labelMedium) }
         }
     }
 }

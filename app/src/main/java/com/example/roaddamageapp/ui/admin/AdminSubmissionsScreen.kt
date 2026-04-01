@@ -1,5 +1,8 @@
 package com.example.roaddamageapp.ui.admin
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -9,6 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
@@ -16,11 +22,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import com.example.roaddamageapp.data.model.SubmissionType
 import com.example.roaddamageapp.ui.components.FullScreenLoading
@@ -34,25 +43,24 @@ private val STATUS_FILTERS = listOf("OPEN", "IN_REVIEW", "RESOLVED", "REJECTED")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminSubmissionsScreen(
+    onViewOnMap: ((Double, Double) -> Unit)? = null,
+    onViewSurveyOnMap: ((String) -> Unit)? = null,
     viewModel: AdminViewModel = hiltViewModel()
 ) {
     val state by viewModel.submissionsState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.loadSubmissions() }
 
-    // Reset search/filters when leaving this tab
     DisposableEffect(Unit) {
         onDispose { viewModel.setSubmissionsSearch("") }
     }
 
-    var selectedTab    by remember { mutableIntStateOf(0) }
-    var searchQuery    by remember { mutableStateOf("") }
-    // Separate status filter per tab
+    var selectedTab     by remember { mutableIntStateOf(0) }
+    var searchQuery     by remember { mutableStateOf("") }
     var complaintStatus by remember { mutableStateOf<String?>(null) }
     var surveyStatus    by remember { mutableStateOf<String?>(null) }
     var selectedItem    by remember { mutableStateOf<AdminSubmissionItem?>(null) }
 
-    // Reset search when switching tabs
     LaunchedEffect(selectedTab) { searchQuery = "" }
 
     val allItems = state.items
@@ -77,7 +85,7 @@ fun AdminSubmissionsScreen(
         list.sortedByDescending { it.submittedAt }
     }
 
-    // Detail sheets
+    // Detail sheets — opened via "View Details" button
     selectedItem?.let { item ->
         if (item.type == SubmissionType.COMPLAINT) {
             AdminComplaintDetailSheet(item = item, onDismiss = { selectedItem = null })
@@ -101,7 +109,6 @@ fun AdminSubmissionsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Complaints / Surveys tabs
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor   = MaterialTheme.colorScheme.surface,
@@ -129,7 +136,6 @@ fun AdminSubmissionsScreen(
                 )
             }
 
-            // Search bar
             OutlinedTextField(
                 value         = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -163,7 +169,6 @@ fun AdminSubmissionsScreen(
                 )
             )
 
-            // Status filter chips (per tab)
             val activeStatus = if (selectedTab == 0) complaintStatus else surveyStatus
             LazyRow(
                 contentPadding        = PaddingValues(horizontal = 16.dp),
@@ -210,13 +215,15 @@ fun AdminSubmissionsScreen(
                 }
 
                 else -> LazyColumn(
-                    contentPadding        = PaddingValues(16.dp),
-                    verticalArrangement   = Arrangement.spacedBy(10.dp)
+                    contentPadding      = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(visibleItems, key = { "${it.type}_${it.id}" }) { item ->
                         AdminSubmissionCard(
-                            item    = item,
-                            onClick = { selectedItem = item }
+                            item              = item,
+                            onViewDetails     = { selectedItem = item },
+                            onViewOnMap       = onViewOnMap,
+                            onViewSurveyOnMap = onViewSurveyOnMap
                         )
                     }
                 }
@@ -228,73 +235,145 @@ fun AdminSubmissionsScreen(
 @Composable
 private fun AdminSubmissionCard(
     item: AdminSubmissionItem,
-    onClick: () -> Unit
+    onViewDetails: () -> Unit,
+    onViewOnMap: ((Double, Double) -> Unit)?,
+    onViewSurveyOnMap: ((String) -> Unit)?
 ) {
     val date = remember(item.submittedAt) {
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(item.submittedAt))
     }
+
+    var expanded by remember { mutableStateOf(false) }
+
+    val hasMapLocation = item.type == SubmissionType.COMPLAINT &&
+            item.latitude != null && item.longitude != null &&
+            (item.latitude != 0.0 || item.longitude != 0.0)
+    val hasSurveyTrack = item.type == SubmissionType.SURVEY && item.hasVideo
 
     Card(
         modifier  = Modifier
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication        = null,
-                onClick           = onClick
-            ),
+                indication        = null
+            ) { expanded = !expanded },
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
-        Row(
-            modifier          = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Left: type icon badge
-            Surface(
-                color = if (item.type == SubmissionType.COMPLAINT)
-                    MaterialTheme.colorScheme.primaryContainer
-                else
-                    MaterialTheme.colorScheme.tertiaryContainer,
-                shape = MaterialTheme.shapes.small
+        Column {
+            // ── Collapsed row ────────────────────────────────────────────────
+            Row(
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                // Type icon badge
+                Surface(
+                    color = if (item.type == SubmissionType.COMPLAINT)
+                        MaterialTheme.colorScheme.primaryContainer
+                    else
+                        MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Icon(
+                        imageVector        = if (item.type == SubmissionType.COMPLAINT)
+                            Icons.Default.CameraAlt else Icons.Default.Videocam,
+                        contentDescription = null,
+                        modifier           = Modifier.padding(6.dp).size(16.dp),
+                        tint               = if (item.type == SubmissionType.COMPLAINT)
+                            BrandBlue else MaterialTheme.colorScheme.tertiary
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                // Title / email / date
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        item.title,
+                        fontWeight = FontWeight.SemiBold,
+                        style      = MaterialTheme.typography.bodyMedium,
+                        maxLines   = if (expanded) Int.MAX_VALUE else 1,
+                        overflow   = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        item.submittedBy,
+                        style    = MaterialTheme.typography.bodySmall,
+                        color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        date,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                SubmissionStatusChip(item.status)
+
+                Spacer(Modifier.width(4.dp))
+
                 Icon(
-                    imageVector        = if (item.type == SubmissionType.COMPLAINT)
-                        Icons.Default.CameraAlt else Icons.Default.Videocam,
-                    contentDescription = null,
-                    modifier           = Modifier.padding(6.dp).size(16.dp),
-                    tint               = if (item.type == SubmissionType.COMPLAINT)
-                        BrandBlue else MaterialTheme.colorScheme.tertiary
+                    imageVector        = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier           = Modifier.size(18.dp)
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
+            // ── Expanded actions ─────────────────────────────────────────────
+            AnimatedVisibility(
+                visible = expanded,
+                enter   = expandVertically(),
+                exit    = shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HorizontalDivider()
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // View on Map — only shown when location data exists
+                        if (hasMapLocation || hasSurveyTrack) {
+                            Button(
+                                onClick  = {
+                                    if (hasMapLocation) {
+                                        onViewOnMap?.invoke(item.latitude!!, item.longitude!!)
+                                    } else {
+                                        onViewSurveyOnMap?.invoke(item.id)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape    = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.map_flag),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("View on Map", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
 
-            // Centre: title / email / date
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    item.title,
-                    fontWeight = FontWeight.SemiBold,
-                    style      = MaterialTheme.typography.bodyMedium,
-                    maxLines   = 1
-                )
-                Text(
-                    item.submittedBy,
-                    style    = MaterialTheme.typography.bodySmall,
-                    color    = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                Text(
-                    date,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                        // View Details — always shown
+                        Button(
+                            onClick  = { onViewDetails() },
+                            modifier = Modifier.weight(1f),
+                            shape    = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            colors   = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                        ) {
+                            Text("View Details", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
             }
-
-            Spacer(Modifier.width(12.dp))
-
-            // Right: status chip
-            SubmissionStatusChip(item.status)
         }
     }
 }
