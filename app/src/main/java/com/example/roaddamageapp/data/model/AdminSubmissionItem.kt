@@ -12,6 +12,7 @@ data class AdminSubmissionItem(
     // Complaint-specific (null for surveys)
     val damageType: String? = null,
     val hasPhoto: Boolean = false,
+    val mediaUrl: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
     // Survey-specific (null for complaints)

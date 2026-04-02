@@ -28,11 +28,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.animateLottieCompositionAsState
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,7 +53,7 @@ fun AdminComplaintDetailSheet(
         onDispose { viewModel.clearComplaintDetail() }
     }
 
-    val photoUrl = detailState.detail?.mediaUrl
+    val photoUrl = item.mediaUrl
     if (showFullscreenImg && photoUrl != null) {
         FullscreenImageDialog(url = photoUrl, onDismiss = { showFullscreenImg = false })
     }
@@ -136,42 +131,29 @@ fun AdminComplaintDetailSheet(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                when {
-                    detailState.loading -> {
-                        val composition by rememberLottieComposition(LottieCompositionSpec.Asset("Loading_Animation.json"))
-                        val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
-                        Box(
-                            modifier         = Modifier.fillMaxWidth().height(200.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LottieAnimation(composition, { progress }, modifier = Modifier.size(120.dp))
-                        }
-                    }
-                    detailState.detail?.mediaUrl != null -> {
-                        val ctx = LocalContext.current
-                        val url = detailState.detail!!.mediaUrl
-                        AsyncImage(
-                            model               = ImageRequest.Builder(ctx)
-                                .data(url)
-                                .memoryCacheKey(url?.substringBefore('?'))
-                                .diskCacheKey(url?.substringBefore('?'))
-                                .crossfade(300)
-                                .build(),
-                            contentDescription  = "Complaint photo",
-                            contentScale        = ContentScale.Crop,
-                            modifier            = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                                .clickable { showFullscreenImg = true }
-                        )
-                    }
-                    else -> {
-                        Text(
-                            "Photo unavailable",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                if (photoUrl != null) {
+                    val ctx = LocalContext.current
+                    AsyncImage(
+                        model              = ImageRequest.Builder(ctx)
+                            .data(photoUrl)
+                            .memoryCacheKey(photoUrl.substringBefore('?'))
+                            .diskCacheKey(photoUrl.substringBefore('?'))
+                            .crossfade(300)
+                            .build(),
+                        contentDescription = "Complaint photo",
+                        contentScale       = ContentScale.Crop,
+                        modifier           = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showFullscreenImg = true }
+                    )
+                } else {
+                    Text(
+                        "Photo unavailable",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 

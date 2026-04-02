@@ -11,5 +11,6 @@ data class AdminComplaintResponse(
     val submittedBy: String,
     val submittedAt: Long,
     val hasPhoto: Boolean = false,
+    val mediaUrl: String? = null,
     val detection: DetectionResultResponse? = null  // null while IN_REVIEW or no photo
 )

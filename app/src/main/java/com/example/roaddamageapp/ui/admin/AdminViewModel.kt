@@ -101,6 +101,7 @@ class AdminViewModel @Inject constructor(
                     status      = c.status,
                     damageType  = c.damageType,
                     hasPhoto    = c.hasPhoto,
+                    mediaUrl    = c.mediaUrl,
                     latitude    = c.latitude,
                     longitude   = c.longitude,
                     detection   = c.detection
