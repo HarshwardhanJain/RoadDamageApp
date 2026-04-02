@@ -4,6 +4,10 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.work.Configuration
+import coil.Coil
+import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.example.roaddamageapp.worker.RoadWorkerFactory
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -21,6 +25,22 @@ class RoadDamageApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        Coil.setImageLoader(
+            ImageLoader.Builder(this)
+                .memoryCache {
+                    MemoryCache.Builder(this)
+                        .maxSizePercent(0.25)
+                        .build()
+                }
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(cacheDir.resolve("image_cache"))
+                        .maxSizeBytes(50L * 1024 * 1024)
+                        .build()
+                }
+                .crossfade(true)
+                .build()
+        )
         createNotificationChannels()
     }
 

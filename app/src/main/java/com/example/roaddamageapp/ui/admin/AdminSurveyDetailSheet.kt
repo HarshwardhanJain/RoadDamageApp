@@ -2,6 +2,7 @@ package com.example.roaddamageapp.ui.admin
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import java.text.SimpleDateFormat
@@ -46,7 +48,13 @@ fun AdminSurveyDetailSheet(
     viewModel: AdminViewModel = hiltViewModel()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showVideosSheet by remember { mutableStateOf(false) }
+    var showVideosSheet         by remember { mutableStateOf(false) }
+    var showFullscreenAnnotated by remember { mutableStateOf(false) }
+
+    val annotatedUrl = item.detection?.annotatedImageUrl
+    if (showFullscreenAnnotated && annotatedUrl != null) {
+        FullscreenImageDialog(url = annotatedUrl, onDismiss = { showFullscreenAnnotated = false })
+    }
 
     if (showVideosSheet) {
         SurveyVideosSheet(
@@ -148,13 +156,21 @@ fun AdminSurveyDetailSheet(
             if (detection != null) {
                 if (detection.detected) {
                     detection.annotatedImageUrl?.let { url ->
+                        val ctx = LocalContext.current
                         AsyncImage(
-                            model              = url,
+                            model              = ImageRequest.Builder(ctx)
+                                .data(url)
+                                .memoryCacheKey(url.substringBefore('?'))
+                                .diskCacheKey(url.substringBefore('?'))
+                                .crossfade(300)
+                                .build(),
                             contentDescription = "Best frame with damage detected",
                             contentScale       = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier           = Modifier
                                 .fillMaxWidth()
                                 .height(220.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showFullscreenAnnotated = true }
                         )
                     }
                     SurveyDetailRow("Damage Found", "Yes")

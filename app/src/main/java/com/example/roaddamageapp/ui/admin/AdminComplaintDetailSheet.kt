@@ -3,6 +3,8 @@ package com.example.roaddamageapp.ui.admin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +25,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -43,7 +47,8 @@ fun AdminComplaintDetailSheet(
 ) {
     val detailState by viewModel.complaintDetailState.collectAsStateWithLifecycle()
     val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showFullscreenImg by remember { mutableStateOf(false) }
+    var showFullscreenImg        by remember { mutableStateOf(false) }
+    var showFullscreenAnnotated  by remember { mutableStateOf(false) }
 
     LaunchedEffect(item.id) {
         viewModel.loadComplaintDetail(item.id)
@@ -53,62 +58,14 @@ fun AdminComplaintDetailSheet(
         onDispose { viewModel.clearComplaintDetail() }
     }
 
-    if (showFullscreenImg && detailState.detail?.mediaUrl != null) {
-        Dialog(
-            onDismissRequest = { showFullscreenImg = false },
-            properties       = DialogProperties(
-                usePlatformDefaultWidth = false,
-                dismissOnBackPress      = true,
-                dismissOnClickOutside   = false
-            )
-        ) {
-            var scale     by remember { mutableStateOf(1f) }
-            var offset    by remember { mutableStateOf(Offset.Zero) }
+    val photoUrl = detailState.detail?.mediaUrl
+    if (showFullscreenImg && photoUrl != null) {
+        FullscreenImageDialog(url = photoUrl, onDismiss = { showFullscreenImg = false })
+    }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            scale = (scale * zoom).coerceIn(1f, 6f)
-                            // Clamp pan so the image can't be dragged beyond its edges
-                            val maxX = (size.width  * (scale - 1f)) / 2f
-                            val maxY = (size.height * (scale - 1f)) / 2f
-                            offset = Offset(
-                                x = (offset.x + pan.x).coerceIn(-maxX, maxX),
-                                y = (offset.y + pan.y).coerceIn(-maxY, maxY)
-                            )
-                        }
-                    }
-            ) {
-                AsyncImage(
-                    model              = detailState.detail!!.mediaUrl,
-                    contentDescription = "Complaint photo fullscreen",
-                    contentScale       = ContentScale.Fit,
-                    modifier           = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(
-                            scaleX        = scale,
-                            scaleY        = scale,
-                            translationX  = offset.x,
-                            translationY  = offset.y
-                        )
-                )
-                IconButton(
-                    onClick  = { showFullscreenImg = false },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint               = Color.White
-                    )
-                }
-            }
-        }
+    val annotatedUrl = item.detection?.annotatedImageUrl
+    if (showFullscreenAnnotated && annotatedUrl != null) {
+        FullscreenImageDialog(url = annotatedUrl, onDismiss = { showFullscreenAnnotated = false })
     }
 
     ModalBottomSheet(
@@ -191,8 +148,15 @@ fun AdminComplaintDetailSheet(
                         }
                     }
                     detailState.detail?.mediaUrl != null -> {
+                        val ctx = LocalContext.current
+                        val url = detailState.detail!!.mediaUrl
                         AsyncImage(
-                            model               = detailState.detail!!.mediaUrl,
+                            model               = ImageRequest.Builder(ctx)
+                                .data(url)
+                                .memoryCacheKey(url?.substringBefore('?'))
+                                .diskCacheKey(url?.substringBefore('?'))
+                                .crossfade(300)
+                                .build(),
                             contentDescription  = "Complaint photo",
                             contentScale        = ContentScale.Crop,
                             modifier            = Modifier
@@ -222,13 +186,21 @@ fun AdminComplaintDetailSheet(
             if (detection != null) {
                 if (detection.detected) {
                     detection.annotatedImageUrl?.let { url ->
+                        val ctx = LocalContext.current
                         AsyncImage(
-                            model              = url,
+                            model              = ImageRequest.Builder(ctx)
+                                .data(url)
+                                .memoryCacheKey(url.substringBefore('?'))
+                                .diskCacheKey(url.substringBefore('?'))
+                                .crossfade(300)
+                                .build(),
                             contentDescription = "AI annotated image",
                             contentScale       = ContentScale.Crop,
                             modifier           = Modifier
                                 .fillMaxWidth()
                                 .height(220.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showFullscreenAnnotated = true }
                         )
                     }
                     LabelValueRow("Damage Found", "Yes")
@@ -266,6 +238,66 @@ fun AdminComplaintDetailSheet(
                 )
             }
 
+        }
+    }
+}
+
+@Composable
+internal fun FullscreenImageDialog(url: String, onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties       = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress      = true,
+            dismissOnClickOutside   = false
+        )
+    ) {
+        var scale  by remember { mutableStateOf(1f) }
+        var offset by remember { mutableStateOf(Offset.Zero) }
+        val ctx    = LocalContext.current
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 6f)
+                        val maxX = (size.width  * (scale - 1f)) / 2f
+                        val maxY = (size.height * (scale - 1f)) / 2f
+                        offset = Offset(
+                            x = (offset.x + pan.x).coerceIn(-maxX, maxX),
+                            y = (offset.y + pan.y).coerceIn(-maxY, maxY)
+                        )
+                    }
+                }
+        ) {
+            AsyncImage(
+                model              = ImageRequest.Builder(ctx)
+                    .data(url)
+                    .memoryCacheKey(url.substringBefore('?'))
+                    .diskCacheKey(url.substringBefore('?'))
+                    .crossfade(true)
+                    .build(),
+                contentDescription = "Fullscreen image",
+                contentScale       = ContentScale.Fit,
+                modifier           = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(
+                        scaleX       = scale,
+                        scaleY       = scale,
+                        translationX = offset.x,
+                        translationY = offset.y
+                    )
+            )
+            IconButton(
+                onClick  = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+            }
         }
     }
 }

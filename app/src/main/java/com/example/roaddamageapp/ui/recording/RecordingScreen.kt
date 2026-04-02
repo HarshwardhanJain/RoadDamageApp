@@ -8,8 +8,12 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,7 +93,7 @@ fun RecordingScreen(
     val chunks by courseViewModel.getChunksForCourse(courseId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    var showPreview by remember { mutableStateOf(false) }
+    var showPreview by remember { mutableStateOf(true) }
     var showChunkList by remember { mutableStateOf(false) }
     val isRecording = info.status == RecordingStateHolder.Status.RECORDING
     var showGpsDialog by remember { mutableStateOf(false) }
@@ -135,10 +139,6 @@ fun RecordingScreen(
     LaunchedEffect(showPreview) {
         if (!showPreview) viewModel.setPreviewSurfaceProvider(null)
     }
-    // Auto-hide preview when recording stops
-    LaunchedEffect(isRecording) {
-        if (!isRecording) showPreview = false
-    }
 
     // ── UI ────────────────────────────────────────────────────────────────────
     Scaffold(
@@ -146,27 +146,23 @@ fun RecordingScreen(
             CenterAlignedTopAppBar(
                 title = { Text(if (showChunkList) "Recorded Clips" else "Survey Recording") },
                 navigationIcon = {
-                    IconButton(onClick = { showChunkList = !showChunkList }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    if (showChunkList) {
+                        IconButton(onClick = { showChunkList = false }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    } else {
+                        TextButton(onClick = onBack) { Text("Cancel") }
                     }
                 },
                 actions = {
                     if (!showChunkList) {
-                        // Preview toggle — only active while recording
-                        IconButton(
-                            onClick = { if (isRecording) showPreview = !showPreview },
-                            enabled = isRecording
-                        ) {
+                        IconButton(onClick = { showPreview = !showPreview }) {
                             Icon(
                                 painter = painterResource(id = if (showPreview) R.drawable.video else R.drawable.no_video),
                                 contentDescription = if (showPreview) "Hide preview" else "Show preview",
                                 modifier = Modifier.size(24.dp),
-                                tint = if (isRecording) {
-                                    if (showPreview) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                                }
+                                tint = if (showPreview) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
                         }
                     }
@@ -189,109 +185,163 @@ fun RecordingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (!permissionsGranted) {
                     PermissionDeniedCard { permissionLauncher.launch(REQUIRED_PERMISSIONS) }
                     return@Column
                 }
 
-                // Error banner
-                val errorMsg = info.error
-                if (errorMsg != null) {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Text(
-                            text = errorMsg,
-                            modifier = Modifier.padding(12.dp),
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-
-                // Status indicator
-                RecordingStatusIndicator(info.status)
-
-                // Camera preview (shown when toggled on during recording)
-                if (showPreview && isRecording) {
-                    AndroidView(
-                        factory = { ctx ->
-                            PreviewView(ctx).also { pv ->
-                                viewModel.setPreviewSurfaceProvider(pv.surfaceProvider)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-
-                // Stats (shown while recording or stopping)
-                if (isRecording || info.status == RecordingStateHolder.Status.STOPPING) {
-                    StatsRow(
-                        label1 = "Total Time", value1 = viewModel.formatTime(info.totalElapsedSeconds),
-                        label2 = "Chunk",      value2 = "#${info.chunkNumber} — ${viewModel.formatTime(info.chunkElapsedSeconds)}"
-                    )
-                    StatsRow(
-                        label1 = "Distance",    value1 = viewModel.formatDistance(info.distanceMetres),
-                        label2 = "Time of Day", value2 = info.timeOfDay
-                    )
-                    GpsStatusRow(info.gpsAcquired)
-                }
-
-                // Start / Stop / Submit buttons
-                when (info.status) {
-                    RecordingStateHolder.Status.IDLE -> {
-                        Button(
-                            onClick = {
-                                val lm = context.getSystemService(LocationManager::class.java)
-                                if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == false) {
-                                    showGpsDialog = true
-                                } else {
-                                    viewModel.startRecording(courseId)
-                                }
-                            },
-                            enabled = permissionsGranted,
-                            modifier = Modifier.fillMaxWidth().height(56.dp)
-                        ) { Text("Start Recording", fontSize = 16.sp) }
-
-                        Button(
-                            onClick = {
-                                courseViewModel.completeCourse(courseId)
-                                onSubmitSuccess()
-                            },
-                            enabled = chunks.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth().height(56.dp)
-                        ) { Text("Submit Survey", fontSize = 16.sp) }
-                    }
-                    RecordingStateHolder.Status.RECORDING -> {
-                        Button(
-                            onClick = { viewModel.stopRecording() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error
-                            ),
-                            modifier = Modifier.fillMaxWidth().height(56.dp)
-                        ) { Text("Stop Recording", fontSize = 16.sp) }
-                    }
-                    RecordingStateHolder.Status.STOPPING -> {
-                        Button(
-                            onClick = {},
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth().height(56.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                // Top: error + status + stats
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val errorMsg = info.error
+                    if (errorMsg != null) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                            Text(
+                                text = errorMsg,
+                                modifier = Modifier.padding(12.dp),
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Stopping…", fontSize = 16.sp)
+                        }
+                    }
+                    RecordingStatusIndicator(info.status)
+                    if (isRecording || info.status == RecordingStateHolder.Status.STOPPING) {
+                        StatsRow(
+                            label1 = "Total Time", value1 = viewModel.formatTime(info.totalElapsedSeconds),
+                            label2 = "Chunk",      value2 = "#${info.chunkNumber} — ${viewModel.formatTime(info.chunkElapsedSeconds)}"
+                        )
+                        StatsRow(
+                            label1 = "Distance",    value1 = viewModel.formatDistance(info.distanceMetres),
+                            label2 = "Time of Day", value2 = info.timeOfDay
+                        )
+                        GpsStatusRow(info.gpsAcquired)
+                    }
+                }
+
+                // Middle: camera preview fills all remaining space
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    if (showPreview) {
+                        if (isRecording) {
+                            // Service owns the camera — just connect a surface
+                            AndroidView(
+                                factory = { ctx ->
+                                    PreviewView(ctx).also { pv ->
+                                        viewModel.setPreviewSurfaceProvider(pv.surfaceProvider)
+                                    }
+                                },
+                                update = { pv ->
+                                    viewModel.setPreviewSurfaceProvider(pv.surfaceProvider)
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            // IDLE: bind camera locally just for the viewfinder
+                            val lifecycleOwner = LocalLifecycleOwner.current
+                            AndroidView(
+                                factory = { ctx ->
+                                    PreviewView(ctx).also { pv ->
+                                        val future = ProcessCameraProvider.getInstance(ctx)
+                                        future.addListener({
+                                            try {
+                                                val camProvider = future.get()
+                                                val preview = Preview.Builder().build()
+                                                    .also { it.setSurfaceProvider(pv.surfaceProvider) }
+                                                camProvider.unbindAll()
+                                                camProvider.bindToLifecycle(
+                                                    lifecycleOwner,
+                                                    CameraSelector.DEFAULT_BACK_CAMERA,
+                                                    preview
+                                                )
+                                            } catch (e: Exception) {
+                                                android.util.Log.e("RecordingScreen", "Idle preview failed", e)
+                                            }
+                                        }, ContextCompat.getMainExecutor(ctx))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+
+                // Bottom: action buttons
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    when (info.status) {
+                        RecordingStateHolder.Status.IDLE -> {
+                            Button(
+                                onClick = {
+                                    val lm = context.getSystemService(LocationManager::class.java)
+                                    if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == false) {
+                                        showGpsDialog = true
+                                    } else {
+                                        viewModel.startRecording(courseId)
+                                    }
+                                },
+                                enabled = permissionsGranted,
+                                modifier = Modifier.fillMaxWidth().height(56.dp)
+                            ) { Text("Start Recording", fontSize = 16.sp) }
+
+                            OutlinedButton(
+                                onClick = { showChunkList = true },
+                                enabled = chunks.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth().height(56.dp)
+                            ) {
+                                Text(
+                                    if (chunks.isEmpty()) "No Recordings Yet"
+                                    else "View Recordings (${chunks.size})",
+                                    fontSize = 16.sp
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    courseViewModel.completeCourse(courseId)
+                                    onSubmitSuccess()
+                                },
+                                enabled = chunks.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth().height(56.dp)
+                            ) { Text("Submit Survey", fontSize = 16.sp) }
+                        }
+                        RecordingStateHolder.Status.RECORDING -> {
+                            Button(
+                                onClick = { viewModel.stopRecording() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier.fillMaxWidth().height(56.dp)
+                            ) { Text("Stop Recording", fontSize = 16.sp) }
+                        }
+                        RecordingStateHolder.Status.STOPPING -> {
+                            Button(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier.fillMaxWidth().height(56.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Stopping…", fontSize = 16.sp)
+                            }
                         }
                     }
                 }
