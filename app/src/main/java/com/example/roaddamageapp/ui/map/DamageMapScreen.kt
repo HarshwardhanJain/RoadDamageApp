@@ -104,9 +104,11 @@ fun DamageMapScreen(
         }
     }
 
-    // Zoom to the bounding box of a survey track
+    // Zoom to the bounding box of a survey track.
+    // Only consume the id once the track data is actually available — if surveyTracks
+    // is still loading the effect will re-fire when the list updates.
     LaunchedEffect(focusSurveyTrackId, surveyTracks) {
-        if (focusSurveyTrackId != null) {
+        if (focusSurveyTrackId != null && surveyTracks.isNotEmpty()) {
             val points = surveyTracks
                 .find { it.courseId == focusSurveyTrackId }
                 ?.points
@@ -118,8 +120,9 @@ fun DamageMapScreen(
                 val east  = points.maxOf { it.longitude }
                 val west  = points.minOf { it.longitude }
                 mapViewRef?.zoomToBoundingBox(BoundingBox(north, east, south, west), true, 120)
+                onSurveyTrackConsumed()
             }
-            onSurveyTrackConsumed()
+            // If track not found yet (data still loading), don't consume — wait for next emission
         }
     }
 

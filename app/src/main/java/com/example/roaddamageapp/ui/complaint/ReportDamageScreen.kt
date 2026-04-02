@@ -20,7 +20,6 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.foundation.background
-import androidx.compose.ui.res.painterResource
 import com.example.roaddamageapp.R
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.*
@@ -28,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -36,7 +34,6 @@ import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roaddamageapp.ui.course.CourseViewModel
-import com.example.roaddamageapp.ui.theme.BrandBlue
 import com.example.roaddamageapp.util.FileHelper
 
 private val DAMAGE_TYPES = listOf("Longitudinal Crack", "Lateral Crack", "Alligator Crack", "Pothole")
@@ -168,14 +165,16 @@ fun ReportDamageScreen(
 
             // Title
             OutlinedTextField(
-                value         = uiState.title,
-                onValueChange = viewModel::setTitle,
-                label         = { Text("Title *") },
-                singleLine    = true,
-                isError       = uiState.error != null || isDuplicateTitle,
-                modifier      = Modifier.fillMaxWidth()
+                value           = uiState.title,
+                onValueChange   = viewModel::setTitle,
+                label           = { Text("Title *") },
+                singleLine      = true,
+                isError         = uiState.error != null || isDuplicateTitle,
+                supportingText  = if (isDuplicateTitle) {
+                    { Text("Title already in use") }
+                } else null,
+                modifier        = Modifier.fillMaxWidth()
             )
-            if (isDuplicateTitle) { DuplicateTitleWarning() }
 
             // Description
             OutlinedTextField(
@@ -230,22 +229,6 @@ fun ReportDamageScreen(
     }
 }
 
-@Composable
-internal fun DuplicateTitleWarning() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .background(BrandBlue)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(painter = painterResource(id = R.drawable.warning), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("This title is already in use. Please choose another.", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-    }
-}
 
 @Composable
 private fun LocationCard(state: ComplaintViewModel.UiState, onRefresh: () -> Unit) {

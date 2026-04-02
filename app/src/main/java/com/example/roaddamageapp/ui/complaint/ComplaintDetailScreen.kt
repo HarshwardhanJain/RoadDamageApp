@@ -218,15 +218,17 @@ fun ComplaintDetailScreen(
 
             // Title
             OutlinedTextField(
-                value         = title,
-                onValueChange = { if (isEditable) title = it },
-                label         = { Text("Title *") },
-                readOnly      = !isEditable,
-                singleLine    = true,
-                isError       = isDuplicateTitle,
-                modifier      = Modifier.fillMaxWidth()
+                value          = title,
+                onValueChange  = { if (isEditable) title = it },
+                label          = { Text("Title *") },
+                readOnly       = !isEditable,
+                singleLine     = true,
+                isError        = isDuplicateTitle,
+                supportingText = if (isDuplicateTitle) {
+                    { Text("Title already in use") }
+                } else null,
+                modifier       = Modifier.fillMaxWidth()
             )
-            if (isDuplicateTitle) { DuplicateTitleWarning() }
 
             // Description
             OutlinedTextField(

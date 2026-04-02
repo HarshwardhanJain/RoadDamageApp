@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roaddamageapp.ui.complaint.ComplaintViewModel
-import com.example.roaddamageapp.ui.complaint.DuplicateTitleWarning
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,7 +26,8 @@ fun CreateCourseScreen(
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
 
-    val isDuplicateTitle = remember(name, complaints, courses) {
+    val isDuplicateTitle = remember(name, complaints, courses, state.saving, state.savedCourseId) {
+        if (state.saving || state.savedCourseId != null) return@remember false
         val trimmed = name.trim()
         trimmed.isNotBlank() && (
             courses.any    { it.name.trim().equals(trimmed, ignoreCase = true) } ||
@@ -63,15 +63,17 @@ fun CreateCourseScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             OutlinedTextField(
-                value = name,
-                onValueChange = { name = it; viewModel.clearError() },
-                label = { Text("Survey Name *") },
-                placeholder = { Text("e.g. NH-44 Morning Run") },
-                singleLine = true,
-                isError = state.error != null || isDuplicateTitle,
-                modifier = Modifier.fillMaxWidth()
+                value          = name,
+                onValueChange  = { name = it; viewModel.clearError() },
+                label          = { Text("Survey Name *") },
+                placeholder    = { Text("e.g. NH-44 Morning Run") },
+                singleLine     = true,
+                isError        = state.error != null || isDuplicateTitle,
+                supportingText = if (isDuplicateTitle) {
+                    { Text("Title already in use") }
+                } else null,
+                modifier       = Modifier.fillMaxWidth()
             )
-            if (isDuplicateTitle) { DuplicateTitleWarning() }
 
             OutlinedTextField(
                 value = description,

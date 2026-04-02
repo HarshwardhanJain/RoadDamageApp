@@ -2,7 +2,9 @@ package com.example.roaddamageapp.ui.course
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkManager
 import com.example.roaddamageapp.data.local.dao.CourseDao
+import com.example.roaddamageapp.data.local.dao.UploadQueueDao
 import com.example.roaddamageapp.data.local.dao.VideoChunkDao
 import com.example.roaddamageapp.data.local.entity.CourseEntity
 import com.example.roaddamageapp.data.model.SurveyCreateRequest
@@ -18,13 +20,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
 class CourseViewModel @Inject constructor(
     private val courseDao: CourseDao,
     private val videoChunkDao: VideoChunkDao,
+    private val uploadQueueDao: UploadQueueDao,
     private val uploadScheduler: UploadScheduler,
+    private val workManager: WorkManager,
     private val userSession: UserSession,
     private val apiService: ApiService
 ) : ViewModel() {
@@ -96,14 +101,27 @@ class CourseViewModel @Inject constructor(
 
     fun deleteCourse(course: CourseEntity) {
         viewModelScope.launch {
-            videoChunkDao.getChunksForCourse(course.id).first().forEach { chunk ->
-                java.io.File(chunk.localFilePath).delete()
-                java.io.File(chunk.gpsFilePath).delete()
-            }
+            cancelAndCleanCourse(course.id)
             courseDao.delete(course)
             course.serverSurveyId?.let { serverId ->
                 runCatching { apiService.deleteSurvey(serverId) }
             }
+        }
+    }
+
+    /** Cancel any in-flight WorkManager jobs for all chunks of [courseId], delete local files,
+     *  and remove upload queue entries. */
+    private suspend fun cancelAndCleanCourse(courseId: Long) {
+        videoChunkDao.getChunksForCourse(courseId).first().forEach { chunk ->
+            // Cancel the WorkManager job if one is queued/running
+            val queueEntry = uploadQueueDao.findByItem("CHUNK", chunk.id)
+            queueEntry?.workRequestId?.let { uuid ->
+                runCatching { workManager.cancelWorkById(UUID.fromString(uuid)) }
+            }
+            if (queueEntry != null) uploadQueueDao.delete(queueEntry)
+            // Delete local files
+            java.io.File(chunk.localFilePath).delete()
+            java.io.File(chunk.gpsFilePath).delete()
         }
     }
 
@@ -127,6 +145,11 @@ class CourseViewModel @Inject constructor(
         viewModelScope.launch {
             val ids = _selectedIds.value.toList()
             if (ids.isNotEmpty()) {
+                ids.forEach { courseId ->
+                    val course = courseDao.getById(courseId)
+                    cancelAndCleanCourse(courseId)
+                    course?.serverSurveyId?.let { runCatching { apiService.deleteSurvey(it) } }
+                }
                 courseDao.deleteByIds(ids)
                 _selectedIds.update { emptySet() }
             }

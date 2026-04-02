@@ -26,7 +26,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.example.roaddamageapp.data.local.entity.VideoChunkEntity
 import com.example.roaddamageapp.ui.complaint.ComplaintViewModel
-import com.example.roaddamageapp.ui.complaint.DuplicateTitleWarning
 import com.example.roaddamageapp.ui.components.FullScreenLoading
 import java.io.File
 import java.text.SimpleDateFormat
@@ -126,14 +125,16 @@ fun SurveyDetailScreen(
         ) {
             // Name
             OutlinedTextField(
-                value         = name,
-                onValueChange = { name = it },
-                label         = { Text("Survey Name") },
-                modifier      = Modifier.fillMaxWidth(),
-                singleLine    = true,
-                isError       = isDuplicateTitle
+                value          = name,
+                onValueChange  = { name = it },
+                label          = { Text("Survey Name") },
+                modifier       = Modifier.fillMaxWidth(),
+                singleLine     = true,
+                isError        = isDuplicateTitle,
+                supportingText = if (isDuplicateTitle) {
+                    { Text("Title already in use") }
+                } else null
             )
-            if (isDuplicateTitle) { DuplicateTitleWarning() }
 
             // Description
             OutlinedTextField(
