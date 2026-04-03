@@ -54,6 +54,10 @@ android {
             // Connect laptop to phone hotspot, run ipconfig, replace the IP below
             buildConfigField("String", "BASE_URL", "\"http://10.24.235.130:8000/\"")
         }
+        create("harsac") {
+            dimension = "network"
+            buildConfigField("String", "BASE_URL", "\"http://10.0.1.122:8000/\"")
+        }
     }
 }
 

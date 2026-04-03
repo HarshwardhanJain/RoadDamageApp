@@ -348,7 +348,7 @@ private fun AdminSubmissionCard(
                             Button(
                                 onClick  = {
                                     if (hasMapLocation) {
-                                        onViewOnMap?.invoke(item.latitude!!, item.longitude!!)
+                                        onViewOnMap?.invoke(item.latitude, item.longitude)
                                     } else {
                                         onViewSurveyOnMap?.invoke(item.id)
                                     }

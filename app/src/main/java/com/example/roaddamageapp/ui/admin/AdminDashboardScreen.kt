@@ -20,6 +20,7 @@ import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.SubmissionType
 import com.example.roaddamageapp.ui.theme.BrandBlue
 import com.example.roaddamageapp.ui.theme.BrandBlueLight
+import com.example.roaddamageapp.ui.theme.StatusError
 import com.example.roaddamageapp.ui.theme.StatusSuccess
 import com.example.roaddamageapp.ui.theme.StatusWarning
 
@@ -27,6 +28,7 @@ private val AmberContainer = Color(0xFFFEF3C7)
 private val GreenContainer = Color(0xFFDCFCE7)
 private val TealSecondary  = Color(0xFF4A7A6E)
 private val TealContainer  = Color(0xFFCCEAE4)
+private val RedContainer   = Color(0xFFFFE4E6)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,6 +52,9 @@ fun AdminDashboardScreen(
     val usersCount      = usersState.users.size
 
     val now          = System.currentTimeMillis()
+    val approvedCount = submissionsState.items.count { it.status == "APPROVED" }
+    val rejectedCount = submissionsState.items.count { it.status == "REJECTED" }
+
     val overdueCount = complaints.count {
         it.status in listOf("OPEN", "IN_REVIEW") && (now - it.submittedAt) > 7 * 86_400_000L
     }
@@ -88,7 +93,7 @@ fun AdminDashboardScreen(
                 StatCard(
                     label     = "Total Submissions",
                     value     = totalCount.toString(),
-                    icon      = painterResource(R.drawable.submissions),
+                    icon      = painterResource(R.drawable.submissions_admin),
                     iconColor = BrandBlue,
                     bgColor   = BrandBlueLight,
                     loading   = submissionsState.loading,
@@ -97,7 +102,7 @@ fun AdminDashboardScreen(
                 StatCard(
                     label     = "Complaints",
                     value     = complaintsCount.toString(),
-                    icon      = painterResource(R.drawable.reports),
+                    icon      = painterResource(R.drawable.complaints_admin),
                     iconColor = StatusWarning,
                     bgColor   = AmberContainer,
                     loading   = submissionsState.loading,
@@ -111,7 +116,7 @@ fun AdminDashboardScreen(
                 StatCard(
                     label     = "Surveys",
                     value     = surveysCount.toString(),
-                    icon      = painterResource(R.drawable.tick),
+                    icon      = painterResource(R.drawable.survey_admin),
                     iconColor = StatusSuccess,
                     bgColor   = GreenContainer,
                     loading   = submissionsState.loading,
@@ -120,10 +125,33 @@ fun AdminDashboardScreen(
                 StatCard(
                     label     = "Total Users",
                     value     = usersCount.toString(),
-                    icon      = painterResource(R.drawable.profile),
+                    icon      = painterResource(R.drawable.user_management),
                     iconColor = TealSecondary,
                     bgColor   = TealContainer,
                     loading   = usersState.loading,
+                    modifier  = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatCard(
+                    label     = "Approved",
+                    value     = approvedCount.toString(),
+                    icon      = painterResource(R.drawable.approved),
+                    iconColor = StatusSuccess,
+                    bgColor   = GreenContainer,
+                    loading   = submissionsState.loading,
+                    modifier  = Modifier.weight(1f)
+                )
+                StatCard(
+                    label     = "Rejected",
+                    value     = rejectedCount.toString(),
+                    icon      = painterResource(R.drawable.rejected),
+                    iconColor = StatusError,
+                    bgColor   = RedContainer,
+                    loading   = submissionsState.loading,
                     modifier  = Modifier.weight(1f)
                 )
             }
