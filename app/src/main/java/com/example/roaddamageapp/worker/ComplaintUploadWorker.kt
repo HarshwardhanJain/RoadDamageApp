@@ -54,6 +54,11 @@ class ComplaintUploadWorker(
             )
 
             complaintDao.markSubmitted(complaint.id, response.id)
+            // Immediately pull server status so the card transitions to IN_REVIEW
+            runCatching {
+                val serverComplaint = apiService.getComplaint(response.id)
+                complaintDao.updateReviewStatus(response.id, serverComplaint.status)
+            }
             uploadQueueDao.updateStatus(queueId, "DONE", id.toString())
             Result.success()
         } catch (e: Exception) {

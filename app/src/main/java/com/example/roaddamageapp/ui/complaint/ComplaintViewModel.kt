@@ -14,6 +14,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,6 +104,24 @@ class ComplaintViewModel @Inject constructor(
     fun dismissGpsPrompt()           = _uiState.update { it.copy(showGpsPrompt = false) }
     fun onNavigated()                = _uiState.update { it.copy(submitted = false) }
 
+    /** Sync review status for all submitted complaints that haven't reached a final state. */
+    fun syncReviewStatuses() {
+        viewModelScope.launch {
+            complaints.value
+                .filter { it.uploadStatus == "SUBMITTED" && it.serverComplaintId != null &&
+                           it.reviewStatus !in listOf("APPROVED", "REJECTED") }
+                .forEach { complaint ->
+                    runCatching {
+                        val serverId = complaint.serverComplaintId!!
+                        val remote   = apiService.getComplaint(serverId)
+                        if (remote.status != complaint.reviewStatus) {
+                            complaintDao.updateReviewStatus(serverId, remote.status)
+                        }
+                    }
+                }
+        }
+    }
+
     fun deleteComplaint(complaint: ComplaintEntity) {
         viewModelScope.launch {
             complaint.localMediaPath?.let { java.io.File(it).delete() }
@@ -125,7 +148,30 @@ class ComplaintViewModel @Inject constructor(
                 uploadStatus   = if (complaint.uploadStatus == "SUBMITTED") "SUBMITTED" else "PENDING"
             )
             complaintDao.update(updated)
-            if (complaint.uploadStatus != "SUBMITTED") {
+
+            if (complaint.uploadStatus == "SUBMITTED" && complaint.serverComplaintId != null) {
+                // Complaint is already on the server — PATCH it with the updated fields
+                runCatching {
+                    val text = "text/plain".toMediaType()
+                    val photoPart: MultipartBody.Part? = newPhotoPath
+                        ?.takeIf { it != complaint.localMediaPath }
+                        ?.let { path ->
+                            val file = File(path)
+                            if (file.exists()) MultipartBody.Part.createFormData(
+                                "photo", file.name,
+                                file.asRequestBody("image/jpeg".toMediaType())
+                            ) else null
+                        }
+                    apiService.updateComplaint(
+                        id          = complaint.serverComplaintId,
+                        title       = newTitle.trim().toRequestBody(text),
+                        description = newDescription.trim().toRequestBody(text),
+                        damageType  = newDamageType.toRequestBody(text),
+                        photo       = photoPart
+                    )
+                }
+            } else if (complaint.uploadStatus != "SUBMITTED") {
+                // Not yet uploaded — schedule a fresh upload
                 runCatching { uploadScheduler.scheduleComplaintUpload(complaint.id) }
             }
         }

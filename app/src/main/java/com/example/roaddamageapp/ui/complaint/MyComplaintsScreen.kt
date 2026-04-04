@@ -3,7 +3,6 @@ package com.example.roaddamageapp.ui.complaint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,12 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +93,9 @@ fun MyComplaintsScreen(
     val courses by courseViewModel.courses.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(initialTab) }
+
+    // Sync AI result status from server whenever this screen is opened
+    LaunchedEffect(Unit) { viewModel.syncReviewStatuses() }
 
     val filteredComplaints = remember(complaints, searchQuery) {
         if (searchQuery.isBlank()) complaints
@@ -302,8 +306,6 @@ private fun ComplaintCard(
     var expanded by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    val canDelete = complaint.reviewStatus == "OPEN" || complaint.reviewStatus == "PENDING"
-
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -334,117 +336,152 @@ private fun ComplaintCard(
             ) { expanded = !expanded },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Collapsed header: title + expand icon
+        Column {
+            // ── Collapsed row (matches admin card layout) ─────────────────────
             Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    complaint.title,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                    maxLines = if (expanded) Int.MAX_VALUE else 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Type icon badge
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Icon(
+                        imageVector        = Icons.Default.CameraAlt,
+                        contentDescription = null,
+                        modifier           = Modifier.padding(6.dp).size(16.dp),
+                        tint               = BrandBlue
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                // Content column — each row pairs left text with right chip
+                Column(modifier = Modifier.weight(1f)) {
+                    // Row 1: title ←→ upload status
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            complaint.title,
+                            fontWeight = FontWeight.SemiBold,
+                            style      = MaterialTheme.typography.bodyMedium,
+                            maxLines   = if (expanded) Int.MAX_VALUE else 1,
+                            overflow   = TextOverflow.Ellipsis,
+                            modifier   = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        UploadStatusChip(complaint.uploadStatus)
+                    }
+                    // Row 2: description (no chip)
+                    if (complaint.description.isNotBlank()) {
+                        Text(
+                            complaint.description,
+                            style    = MaterialTheme.typography.bodySmall,
+                            color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (expanded) Int.MAX_VALUE else 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    // Row 3: date ←→ AI result
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            date,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        ReviewResultChip(complaint.reviewStatus)
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector        = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    modifier = Modifier.size(20.dp)
+                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier           = Modifier.size(18.dp)
                 )
             }
 
-            if (complaint.description.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    complaint.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Black,
-                    maxLines = if (expanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
-            Text(
-                date,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.Black
-            )
-
-            // Expanded section
+            // ── Expanded actions ──────────────────────────────────────────────
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(),
-                exit = shrinkVertically()
+                enter   = expandVertically(),
+                exit    = shrinkVertically()
             ) {
-                Column {
-                    Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier            = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(12.dp))
-
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Edit button
+                        // Details button
                         if (onEdit != null) {
                             Button(
-                                onClick = { onEdit(complaint.id) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                                onClick        = { onEdit(complaint.id) },
+                                modifier       = Modifier.weight(1f),
+                                shape          = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                             ) {
-                                Text("Edit", fontSize = 13.sp)
+                                Text("Details", fontSize = 13.sp)
                             }
                         }
 
-                        // View on Map button (only if coordinates are available)
+                        // Map button
                         if (onViewOnMap != null && complaint.latitude != 0.0 && complaint.longitude != 0.0) {
                             Button(
-                                onClick = { onViewOnMap(complaint.latitude, complaint.longitude) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                                onClick        = { onViewOnMap(complaint.latitude, complaint.longitude) },
+                                modifier       = Modifier.weight(1f),
+                                shape          = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                             ) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.map_flag),
+                                    painter            = painterResource(id = R.drawable.map_flag),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier           = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text("Map", fontSize = 13.sp)
                             }
                         }
 
-                        // Delete button (only if still open/pending)
-                        if (canDelete) {
-                            Button(
-                                onClick = { showDeleteDialog = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer
-                                )
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "Delete",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
+                        // Delete button
+                        Button(
+                            onClick        = { showDeleteDialog = true },
+                            modifier       = Modifier.weight(1f),
+                            shape          = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            colors         = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            )
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint               = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier           = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "Delete",
+                                fontSize = 13.sp,
+                                color    = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         }
                     }
                 }
@@ -452,8 +489,6 @@ private fun ComplaintCard(
         }
     }
 }
-
-private val SURVEY_GREEN = Color(0xFF43A047)
 
 @Composable
 private fun SurveyCard(
@@ -498,116 +533,143 @@ private fun SurveyCard(
             ) { expanded = !expanded },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row {
-            // Green color strip matching the map survey track color
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(SURVEY_GREEN)
-            )
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+        Column {
+            // ── Collapsed row (matches admin card layout) ─────────────────────
+            Row(
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Type icon badge
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = MaterialTheme.shapes.small
                 ) {
-                    Text(
-                        course.name,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                        maxLines = if (expanded) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                     Icon(
-                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (expanded) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        modifier = Modifier.size(20.dp)
+                        imageVector        = Icons.Default.Videocam,
+                        contentDescription = null,
+                        modifier           = Modifier.padding(6.dp).size(16.dp),
+                        tint               = MaterialTheme.colorScheme.tertiary
                     )
                 }
 
-                if (course.description.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.width(12.dp))
+
+                // Content column — name paired with status chip, date alone
+                Column(modifier = Modifier.weight(1f)) {
+                    // Row 1: name ←→ survey status
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            course.name,
+                            fontWeight = FontWeight.SemiBold,
+                            style      = MaterialTheme.typography.bodyMedium,
+                            maxLines   = if (expanded) Int.MAX_VALUE else 1,
+                            overflow   = TextOverflow.Ellipsis,
+                            modifier   = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        SurveyStatusChip(course.status)
+                    }
+                    // Row 2: description (no chip)
+                    if (course.description.isNotBlank()) {
+                        Text(
+                            course.description,
+                            style    = MaterialTheme.typography.bodySmall,
+                            color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (expanded) Int.MAX_VALUE else 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    // Row 3: date alone
                     Text(
-                        course.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Black,
-                        maxLines = if (expanded) Int.MAX_VALUE else 2,
-                        overflow = TextOverflow.Ellipsis
+                        date,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
-                Text(date, style = MaterialTheme.typography.labelSmall, color = Color.Black)
+                Spacer(Modifier.width(8.dp))
 
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = expandVertically(),
-                    exit = shrinkVertically()
+                Icon(
+                    imageVector        = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier           = Modifier.size(18.dp)
+                )
+            }
+
+            // ── Expanded actions ──────────────────────────────────────────────
+            AnimatedVisibility(
+                visible = expanded,
+                enter   = expandVertically(),
+                exit    = shrinkVertically()
+            ) {
+                Column(
+                    modifier            = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column {
-                        Spacer(Modifier.height(12.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                        Spacer(Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Edit button
-                            if (onEdit != null) {
-                                Button(
-                                    onClick = { onEdit(course.id) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
-                                ) {
-                                    Text("Edit", fontSize = 13.sp)
-                                }
-                            }
-                            // View track on map
-                            if (onViewTrackOnMap != null) {
-                                Button(
-                                    onClick = { onViewTrackOnMap(course.id) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.track),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Track", fontSize = 13.sp)
-                                }
-                            }
-                            // Delete survey
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Details button
+                        if (onEdit != null) {
                             Button(
-                                onClick = { showDeleteDialog = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer
-                                )
+                                onClick        = { onEdit(course.id) },
+                                modifier       = Modifier.weight(1f),
+                                shape          = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                            ) {
+                                Text("Details", fontSize = 13.sp)
+                            }
+                        }
+                        // Track button
+                        if (onViewTrackOnMap != null) {
+                            Button(
+                                onClick        = { onViewTrackOnMap(course.id) },
+                                modifier       = Modifier.weight(1f),
+                                shape          = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                             ) {
                                 Icon(
-                                    Icons.Default.Delete,
+                                    painter            = painterResource(id = R.drawable.track),
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier           = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "Delete",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
+                                Text("Track", fontSize = 13.sp)
                             }
+                        }
+                        // Delete button
+                        Button(
+                            onClick        = { showDeleteDialog = true },
+                            modifier       = Modifier.weight(1f),
+                            shape          = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            colors         = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            )
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint               = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier           = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "Delete",
+                                fontSize = 13.sp,
+                                color    = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         }
                     }
                 }
@@ -617,34 +679,69 @@ private fun SurveyCard(
 }
 
 @Composable
-private fun StatusBadge(status: String) {
-    val color = when (status) {
-        "RESOLVED"  -> MaterialTheme.colorScheme.secondaryContainer
-        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
-        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
-        "PENDING", "OPEN" -> MaterialTheme.colorScheme.surfaceVariant
-        else        -> MaterialTheme.colorScheme.surfaceVariant
+private fun UploadStatusChip(status: String) {
+    val (label, tint) = when (status) {
+        "SUBMITTED" -> "Submitted"  to Color(0xFF16A34A)
+        "UPLOADING" -> "Uploading…" to Color(0xFF2563EB)
+        "FAILED"    -> "Failed"     to Color(0xFFDC2626)
+        else        -> "Pending"    to Color(0xFF6B7280)
     }
-    Surface(color = color, shape = MaterialTheme.shapes.small) {
+    Surface(
+        color = tint.copy(alpha = 0.12f),
+        shape = MaterialTheme.shapes.small
+    ) {
         Text(
-            status,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall
+            label,
+            modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = tint,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
 
 @Composable
-private fun UploadBadge(status: String) {
-    val text = when (status) {
-        "SUBMITTED" -> "✓ Submitted"
-        "UPLOADING" -> "Uploading…"
-        "FAILED"    -> "⚠ Failed"
-        else        -> "Pending"
+private fun ReviewResultChip(status: String) {
+    val (label, tint) = when (status) {
+        "OPEN"      -> "Open"        to Color(0xFF6B7280)
+        "IN_REVIEW" -> "In Review"   to Color(0xFF7C3AED)
+        "APPROVED"  -> "AI: Approved" to Color(0xFF16A34A)
+        "REJECTED"  -> "AI: Rejected" to Color(0xFFDC2626)
+        "RESOLVED"  -> "Resolved"    to Color(0xFF16A34A)
+        else        -> return
     }
-    Text(
-        text,
-        style = MaterialTheme.typography.labelSmall,
-        color = Color.Black
-    )
+    Surface(
+        color = tint.copy(alpha = 0.12f),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            label,
+            modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = tint,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun SurveyStatusChip(status: String) {
+    val (label, tint) = when (status) {
+        "COMPLETED" -> "Completed"  to Color(0xFF16A34A)
+        "UPLOADING" -> "Uploading…" to Color(0xFF2563EB)
+        "ACTIVE"    -> "Active"     to Color(0xFF7C3AED)
+        else        -> "Pending"    to Color(0xFF6B7280)
+    }
+    Surface(
+        color = tint.copy(alpha = 0.12f),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            label,
+            modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = tint,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
 }

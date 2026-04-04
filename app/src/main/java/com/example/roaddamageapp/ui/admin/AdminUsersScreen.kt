@@ -402,17 +402,22 @@ private fun UserCard(
 
                     // Row 2: Warn + Ban — only if current user is allowed to act on this user
                     if (canActOnUser) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier              = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             // Warn — amber outlined
                             OutlinedButton(
-                                onClick = { showWarnDialog = true },
-                                border  = BorderStroke(1.dp, ColorWarn),
-                                colors  = ButtonDefaults.outlinedButtonColors(contentColor = ColorWarn)
+                                onClick  = { showWarnDialog = true },
+                                modifier = Modifier.weight(1f),
+                                border   = BorderStroke(1.dp, ColorWarn),
+                                colors   = ButtonDefaults.outlinedButtonColors(contentColor = ColorWarn)
                             ) { Text("Warn") }
                             // Ban — red
                             Button(
-                                onClick = { showBanDialog = true },
-                                colors  = ButtonDefaults.buttonColors(containerColor = ColorBan)
+                                onClick  = { showBanDialog = true },
+                                modifier = Modifier.weight(1f),
+                                colors   = ButtonDefaults.buttonColors(containerColor = ColorBan)
                             ) { Text("Ban", color = Color.White) }
                         }
                     }

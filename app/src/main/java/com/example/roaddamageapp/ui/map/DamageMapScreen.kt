@@ -99,7 +99,7 @@ fun DamageMapScreen(
     LaunchedEffect(focusPoint) {
         if (focusPoint != null) {
             mapViewRef?.controller?.animateTo(GeoPoint(focusPoint.first, focusPoint.second))
-            mapViewRef?.controller?.setZoom(20.24)
+            mapViewRef?.controller?.setZoom(21.24)
             onFocusConsumed()
         }
     }
@@ -174,7 +174,7 @@ fun DamageMapScreen(
                 onClick = {
                     userLocation?.let { (lat, lng) ->
                         mapViewRef?.controller?.animateTo(GeoPoint(lat, lng))
-                        mapViewRef?.controller?.setZoom(20.24)
+                        mapViewRef?.controller?.setZoom(21.24)
                     }
                 },
                 modifier = Modifier
@@ -213,7 +213,7 @@ private fun OsmDroidMap(
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
                 setMultiTouchControls(true)
-                controller.setZoom(19.23)
+                controller.setZoom(20.23)
                 controller.setCenter(GeoPoint(defaultCenter.first, defaultCenter.second))
                 val density = ctx.resources.displayMetrics.density
                 val offsetPx = (16 * density).toInt()

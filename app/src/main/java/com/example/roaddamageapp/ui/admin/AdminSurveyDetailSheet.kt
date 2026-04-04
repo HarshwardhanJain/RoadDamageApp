@@ -2,7 +2,6 @@ package com.example.roaddamageapp.ui.admin
 
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,8 +31,6 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
 import java.text.SimpleDateFormat
@@ -49,17 +46,20 @@ fun AdminSurveyDetailSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showVideosSheet         by remember { mutableStateOf(false) }
-    var showFullscreenAnnotated by remember { mutableStateOf(false) }
-
-    val annotatedUrl = item.detection?.annotatedImageUrl
-    if (showFullscreenAnnotated && annotatedUrl != null) {
-        FullscreenImageDialog(url = annotatedUrl, onDismiss = { showFullscreenAnnotated = false })
-    }
+    var showAnalyzedVideosSheet by remember { mutableStateOf(false) }
 
     if (showVideosSheet) {
         SurveyVideosSheet(
             surveyId = item.id,
             onDismiss = { showVideosSheet = false },
+            viewModel = viewModel
+        )
+    }
+
+    if (showAnalyzedVideosSheet) {
+        SurveyAnalyzedVideosSheet(
+            surveyId = item.id,
+            onDismiss = { showAnalyzedVideosSheet = false },
             viewModel = viewModel
         )
     }
@@ -132,19 +132,6 @@ fun AdminSurveyDetailSheet(
                 }
             }
 
-            // Submit for AI analysis (only available when OPEN and has video)
-            if (item.status == "OPEN" && item.hasVideo) {
-                HorizontalDivider()
-                Button(
-                    onClick  = { viewModel.finalizeSurvey(item.id); onDismiss() },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors   = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                ) { Text("Submit for AI Analysis", fontWeight = FontWeight.Medium) }
-            }
-
             // AI Analysis section
             HorizontalDivider()
             Text(
@@ -154,34 +141,58 @@ fun AdminSurveyDetailSheet(
             )
             val detection = item.detection
             if (detection != null) {
-                if (detection.detected) {
-                    detection.annotatedImageUrl?.let { url ->
-                        val ctx = LocalContext.current
-                        AsyncImage(
-                            model              = ImageRequest.Builder(ctx)
-                                .data(url)
-                                .memoryCacheKey(url.substringBefore('?'))
-                                .diskCacheKey(url.substringBefore('?'))
-                                .crossfade(300)
-                                .build(),
-                            contentDescription = "Best frame with damage detected",
-                            contentScale       = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier           = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { showFullscreenAnnotated = true }
-                        )
-                    }
-                    SurveyDetailRow("Damage Found", "Yes")
-                    SurveyDetailRow("Type", detection.bestDamageType ?: "Unknown")
-                    SurveyDetailRow("Severity", detection.severity ?: "Unknown")
-                    SurveyDetailRow(
-                        "Confidence",
-                        "%.0f%%".format((detection.bestConfidence ?: 0f) * 100)
+                // View AI Analyzed Videos — sits between the section header and the results
+                Button(
+                    onClick  = { showAnalyzedVideosSheet = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors   = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
                     )
+                ) {
+                    Icon(Icons.Filled.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("View AI Analyzed Videos", fontWeight = FontWeight.Medium)
+                }
+                if (detection.detected) {
+                    SurveyDetailRow("Damage Found", "Yes")
+                    detection.avgConfidence?.let {
+                        SurveyDetailRow("Avg Confidence", "%.0f%%".format(it * 100))
+                    }
                     SurveyDetailRow("Total Detections", "${detection.detectionCount}")
                     detection.framesProcessed?.let { SurveyDetailRow("Frames Analysed", "$it") }
+
+                    val breakdown = detection.damageBreakdown
+                    if (!breakdown.isNullOrEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Damage Types",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        breakdown.forEach { dmg ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    dmg.damageType,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "×${dmg.count}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    "%.0f%%".format(dmg.avgConfidence * 100),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
                 } else {
                     Text(
                         "No road damage detected across all video frames",
@@ -203,7 +214,7 @@ fun AdminSurveyDetailSheet(
                 }
             } else {
                 Text(
-                    if (item.hasVideo) "Press 'Submit for AI Analysis' to start" else "No video uploaded yet",
+                    if (item.hasVideo) "Analysis will start automatically after upload" else "No video uploaded yet",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -268,6 +279,73 @@ private fun SurveyVideosSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Text("No recordings available", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                else -> {
+                    videosState.urls.sortedWith(compareBy { it }).forEachIndexed { index, url ->
+                        RemoteVideoChunkPlayer(index = index + 1, url = url)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SurveyAnalyzedVideosSheet(
+    surveyId: String,
+    onDismiss: () -> Unit,
+    viewModel: AdminViewModel
+) {
+    val videosState by viewModel.surveyAnalyzedVideosState.collectAsStateWithLifecycle()
+    val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(surveyId) { viewModel.loadSurveyAnalyzedVideos(surveyId) }
+    DisposableEffect(Unit) { onDispose { viewModel.clearSurveyAnalyzedVideos() } }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState       = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "AI Analyzed Videos (${videosState.urls.size})",
+                style      = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            HorizontalDivider()
+
+            when {
+                videosState.loading -> {
+                    val composition by rememberLottieComposition(LottieCompositionSpec.Asset("Loading_Animation.json"))
+                    val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
+                    Box(
+                        modifier         = Modifier.fillMaxWidth().height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        LottieAnimation(composition, { progress }, modifier = Modifier.size(80.dp))
+                    }
+                }
+                videosState.error != null -> {
+                    Text(
+                        "Failed to load analyzed videos: ${videosState.error}",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                videosState.urls.isEmpty() -> {
+                    Box(
+                        modifier         = Modifier.fillMaxWidth().height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No analyzed videos available yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 else -> {

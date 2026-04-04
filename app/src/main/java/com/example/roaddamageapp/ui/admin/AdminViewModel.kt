@@ -178,6 +178,22 @@ class AdminViewModel @Inject constructor(
 
     fun clearSurveyVideos() = _surveyVideosState.update { SurveyVideosState() }
 
+    // ── AI-analyzed videos ────────────────────────────────────────────────────
+
+    private val _surveyAnalyzedVideosState = MutableStateFlow(SurveyVideosState())
+    val surveyAnalyzedVideosState: StateFlow<SurveyVideosState> = _surveyAnalyzedVideosState.asStateFlow()
+
+    fun loadSurveyAnalyzedVideos(surveyId: String) {
+        viewModelScope.launch {
+            _surveyAnalyzedVideosState.update { it.copy(loading = true, error = null) }
+            runCatching { apiService.getSurveyAnalyzedVideoUrls(surveyId) }
+                .onSuccess { resp -> _surveyAnalyzedVideosState.update { it.copy(loading = false, urls = resp.urls) } }
+                .onFailure { e  -> _surveyAnalyzedVideosState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun clearSurveyAnalyzedVideos() = _surveyAnalyzedVideosState.update { SurveyVideosState() }
+
     // ── Complaint detail (for photo loading in detail sheet) ──────────────────
 
     data class ComplaintDetailState(

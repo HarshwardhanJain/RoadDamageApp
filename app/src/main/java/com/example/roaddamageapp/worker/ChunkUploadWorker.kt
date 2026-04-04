@@ -88,6 +88,16 @@ class ChunkUploadWorker(
 
             videoChunkDao.markUploaded(chunk.id, serverChunkId = response.chunkId)
             uploadQueueDao.updateStatus(queueId, "DONE", id.toString())
+
+            // Auto-submit for AI analysis once all chunks of this survey are uploaded
+            val pendingCount = videoChunkDao.getPendingCountForCourse(chunk.courseId)
+            if (pendingCount == 0) {
+                runCatching { apiService.finalizeSurvey(surveyId) }.onFailure { e ->
+                    // 400 = already submitted; any other error is non-fatal for the upload
+                    android.util.Log.w("ChunkUploadWorker", "finalizeSurvey skipped: ${e.message}")
+                }
+            }
+
             Result.success()
         } catch (e: Exception) {
             android.util.Log.e("ChunkUploadWorker", "Upload failed for chunk ${chunk.id}: ${e.message}", e)

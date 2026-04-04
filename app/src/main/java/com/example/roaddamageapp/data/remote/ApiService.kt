@@ -77,6 +77,10 @@ interface ApiService {
     @GET("surveys/{surveyId}/video-urls")
     suspend fun getSurveyVideoUrls(@Path("surveyId") surveyId: String): SurveyVideoUrlsResponse
 
+    /** Get signed URLs for the AI-annotated videos produced after analysis. */
+    @GET("surveys/{surveyId}/analyzed-video-urls")
+    suspend fun getSurveyAnalyzedVideoUrls(@Path("surveyId") surveyId: String): SurveyVideoUrlsResponse
+
     @POST("account/delete-request")
     suspend fun requestAccountDeletion(@Body req: AccountDeletionRequestBody): GenericMessageResponse
 
