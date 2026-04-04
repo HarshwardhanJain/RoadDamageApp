@@ -103,7 +103,7 @@ private data class BottomNavItem(
 private val STAFF_NAV_ITEMS = listOf(
     BottomNavItem("home",        R.drawable.dashboard,    "Dashboard"),
     BottomNavItem("map",         R.drawable.map,          "Map"),
-    BottomNavItem("submissions", R.drawable.submissions,  "Submissions"),
+    BottomNavItem("submissions", R.drawable.submissions_admin,  "Submissions"),
     BottomNavItem("admin_users", R.drawable.user_management, "Users"),
     BottomNavItem("settings",    R.drawable.profile,      "Profile")
 )

@@ -317,7 +317,7 @@ private fun AdminSubmissionCard(
 
                 Spacer(Modifier.width(8.dp))
 
-                SubmissionStatusChip(item.status)
+                SubmissionStatusChip(item.status, item.type)
 
                 Spacer(Modifier.width(4.dp))
 
@@ -390,18 +390,24 @@ private fun AdminSubmissionCard(
 }
 
 @Composable
-private fun SubmissionStatusChip(status: String) {
-    val color = when (status) {
-        "APPROVED"  -> MaterialTheme.colorScheme.primaryContainer
-        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
-        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
-        else        -> MaterialTheme.colorScheme.surfaceVariant
+private fun SubmissionStatusChip(status: String, type: SubmissionType) {
+    val containerColor = when {
+        status == "REJECTED" -> MaterialTheme.colorScheme.errorContainer
+        type == SubmissionType.COMPLAINT -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.tertiaryContainer
     }
-    Surface(color = color, shape = MaterialTheme.shapes.small) {
+    val textColor = when {
+        status == "REJECTED" -> MaterialTheme.colorScheme.error
+        type == SubmissionType.COMPLAINT -> BrandBlue
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             status.replace("_", " "),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style    = MaterialTheme.typography.labelSmall
+            modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = textColor,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

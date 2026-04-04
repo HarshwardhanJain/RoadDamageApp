@@ -435,17 +435,21 @@ private fun RemoteVideoChunkPlayer(index: Int, url: String) {
 
 @Composable
 private fun SurveyStatusBadge(status: String) {
-    val color = when (status) {
-        "APPROVED"  -> MaterialTheme.colorScheme.primaryContainer
-        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
-        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
-        else        -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    Surface(color = color, shape = MaterialTheme.shapes.small) {
+    val containerColor = if (status == "REJECTED")
+        MaterialTheme.colorScheme.errorContainer
+    else
+        MaterialTheme.colorScheme.tertiaryContainer
+    val textColor = if (status == "REJECTED")
+        MaterialTheme.colorScheme.error
+    else
+        MaterialTheme.colorScheme.tertiary
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             status.replace("_", " "),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style    = MaterialTheme.typography.labelSmall
+            modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = textColor,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

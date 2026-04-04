@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import com.example.roaddamageapp.ui.theme.BrandBlue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -298,17 +299,21 @@ private fun LabelValueRow(label: String, value: String) {
 
 @Composable
 private fun StatusBadge(status: String) {
-    val color = when (status) {
-        "APPROVED"  -> MaterialTheme.colorScheme.primaryContainer
-        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer
-        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer
-        else        -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    Surface(color = color, shape = MaterialTheme.shapes.small) {
+    val containerColor = if (status == "REJECTED")
+        MaterialTheme.colorScheme.errorContainer
+    else
+        MaterialTheme.colorScheme.primaryContainer
+    val textColor = if (status == "REJECTED")
+        MaterialTheme.colorScheme.error
+    else
+        BrandBlue
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
-            status,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style    = MaterialTheme.typography.labelSmall
+            status.replace("_", " "),
+            modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = textColor,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

@@ -441,16 +441,18 @@ fun ProfileScreen(
                     )
                 },
                 trailingIcon = {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            "Permanent",
-                            fontSize = 11.sp,
-                            color = onBg.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
+                    Box(modifier = Modifier.padding(end = 12.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                "Permanent",
+                                fontSize = 11.sp,
+                                color = onBg.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 },
                 singleLine = true,
