@@ -74,6 +74,12 @@ fun AdminMapScreen(
         if (focusPoint != null) {
             mapViewRef?.controller?.animateTo(GeoPoint(focusPoint.first, focusPoint.second))
             mapViewRef?.controller?.setZoom(21.24)
+            // Wait for the animation to settle, then open the info window on the matching marker
+            kotlinx.coroutines.delay(400)
+            mapViewRef?.overlays
+                ?.filterIsInstance<Marker>()
+                ?.find { it.position.latitude == focusPoint.first && it.position.longitude == focusPoint.second }
+                ?.showInfoWindow()
             onFocusConsumed()
         }
     }
@@ -81,8 +87,8 @@ fun AdminMapScreen(
     // Zoom to a survey track bounding box
     LaunchedEffect(focusSurveyId, state.surveyTracks) {
         if (focusSurveyId != null) {
-            val points = state.surveyTracks
-                .find { it.surveyId == focusSurveyId }
+            val track = state.surveyTracks.find { it.surveyId == focusSurveyId }
+            val points = track
                 ?.points
                 ?.filter { it.lat != 0.0 || it.lng != 0.0 }
                 ?.map { GeoPoint(it.lat, it.lng) }
@@ -94,6 +100,13 @@ fun AdminMapScreen(
                 mapViewRef?.zoomToBoundingBox(
                     org.osmdroid.util.BoundingBox(north, east, south, west), true, 120
                 )
+                // Wait for zoom animation, then open the info window on the matching polyline
+                kotlinx.coroutines.delay(400)
+                val midPoint = GeoPoint((north + south) / 2, (east + west) / 2)
+                val matchingPolyline = mapViewRef?.overlays
+                    ?.filterIsInstance<Polyline>()
+                    ?.find { it.title == track?.title }
+                matchingPolyline?.infoWindow?.open(matchingPolyline, midPoint, 0, 0)
             }
             onSurveyConsumed()
         }

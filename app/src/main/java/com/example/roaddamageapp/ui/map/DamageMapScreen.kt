@@ -100,6 +100,12 @@ fun DamageMapScreen(
         if (focusPoint != null) {
             mapViewRef?.controller?.animateTo(GeoPoint(focusPoint.first, focusPoint.second))
             mapViewRef?.controller?.setZoom(21.24)
+            // Wait for the animation to settle, then open the info window on the matching marker
+            kotlinx.coroutines.delay(400)
+            mapViewRef?.overlays
+                ?.filterIsInstance<Marker>()
+                ?.find { it.position.latitude == focusPoint.first && it.position.longitude == focusPoint.second }
+                ?.showInfoWindow()
             onFocusConsumed()
         }
     }
@@ -109,8 +115,8 @@ fun DamageMapScreen(
     // is still loading the effect will re-fire when the list updates.
     LaunchedEffect(focusSurveyTrackId, surveyTracks) {
         if (focusSurveyTrackId != null && surveyTracks.isNotEmpty()) {
-            val points = surveyTracks
-                .find { it.courseId == focusSurveyTrackId }
+            val track = surveyTracks.find { it.courseId == focusSurveyTrackId }
+            val points = track
                 ?.points
                 ?.filter { it.latitude != 0.0 || it.longitude != 0.0 }
                 ?.map { GeoPoint(it.latitude, it.longitude) }
@@ -120,6 +126,13 @@ fun DamageMapScreen(
                 val east  = points.maxOf { it.longitude }
                 val west  = points.minOf { it.longitude }
                 mapViewRef?.zoomToBoundingBox(BoundingBox(north, east, south, west), true, 120)
+                // Wait for zoom animation, then open the info window on the matching polyline
+                kotlinx.coroutines.delay(400)
+                val midPoint = GeoPoint((north + south) / 2, (east + west) / 2)
+                val matchingPolyline = mapViewRef?.overlays
+                    ?.filterIsInstance<Polyline>()
+                    ?.find { it.title == track?.courseName }
+                matchingPolyline?.infoWindow?.open(matchingPolyline, midPoint, 0, 0)
                 onSurveyTrackConsumed()
             }
             // If track not found yet (data still loading), don't consume — wait for next emission
