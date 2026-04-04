@@ -150,7 +150,7 @@ fun AdminSurveyDetailSheet(
                         contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 ) {
-                    Icon(Icons.Filled.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painter = painterResource(id = R.drawable.video), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("View AI Analyzed Videos", fontWeight = FontWeight.Medium)
                 }

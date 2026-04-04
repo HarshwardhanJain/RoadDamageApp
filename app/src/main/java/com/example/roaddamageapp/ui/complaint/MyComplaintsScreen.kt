@@ -180,7 +180,7 @@ fun MyComplaintsScreen(
                     },
                     leadingIcon = {
                         Icon(
-                            Icons.Default.Search,
+                            painter = painterResource(id = R.drawable.search),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -353,7 +353,7 @@ private fun ComplaintCard(
                     shape = MaterialTheme.shapes.small
                 ) {
                     Icon(
-                        imageVector        = Icons.Default.CameraAlt,
+                        painter            = painterResource(id = R.drawable.camera),
                         contentDescription = null,
                         modifier           = Modifier.padding(6.dp).size(16.dp),
                         tint               = BrandBlue
@@ -438,8 +438,17 @@ private fun ComplaintCard(
                                 modifier       = Modifier.weight(1f),
                                 shape          = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                                colors         = ButtonDefaults.buttonColors(
+                                    containerColor = BrandBlue,
+                                    contentColor   = Color.White
+                                )
                             ) {
+                                Icon(
+                                    painter            = painterResource(id = R.drawable.detail),
+                                    contentDescription = null,
+                                    modifier           = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
                                 Text("Details", fontSize = 13.sp)
                             }
                         }
@@ -451,7 +460,10 @@ private fun ComplaintCard(
                                 modifier       = Modifier.weight(1f),
                                 shape          = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                                colors         = ButtonDefaults.buttonColors(
+                                    containerColor = BrandBlue,
+                                    contentColor   = Color.White
+                                )
                             ) {
                                 Icon(
                                     painter            = painterResource(id = R.drawable.map_flag),
@@ -470,21 +482,17 @@ private fun ComplaintCard(
                             shape          = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                             colors         = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor   = MaterialTheme.colorScheme.onErrorContainer
                             )
                         ) {
                             Icon(
-                                Icons.Default.Delete,
+                                painter            = painterResource(id = R.drawable.delete),
                                 contentDescription = null,
-                                tint               = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier           = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text(
-                                "Delete",
-                                fontSize = 13.sp,
-                                color    = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                            Text("Delete", fontSize = 13.sp)
                         }
                     }
                 }
@@ -550,7 +558,7 @@ private fun SurveyCard(
                     shape = MaterialTheme.shapes.small
                 ) {
                     Icon(
-                        imageVector        = Icons.Default.Videocam,
+                        painter            = painterResource(id = R.drawable.video),
                         contentDescription = null,
                         modifier           = Modifier.padding(6.dp).size(16.dp),
                         tint               = MaterialTheme.colorScheme.tertiary
@@ -635,8 +643,17 @@ private fun SurveyCard(
                                 modifier       = Modifier.weight(1f),
                                 shape          = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                                colors         = ButtonDefaults.buttonColors(
+                                    containerColor = BrandBlue,
+                                    contentColor   = Color.White
+                                )
                             ) {
+                                Icon(
+                                    painter            = painterResource(id = R.drawable.detail),
+                                    contentDescription = null,
+                                    modifier           = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
                                 Text("Details", fontSize = 13.sp)
                             }
                         }
@@ -647,7 +664,10 @@ private fun SurveyCard(
                                 modifier       = Modifier.weight(1f),
                                 shape          = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                colors         = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                                colors         = ButtonDefaults.buttonColors(
+                                    containerColor = BrandBlue,
+                                    contentColor   = Color.White
+                                )
                             ) {
                                 Icon(
                                     painter            = painterResource(id = R.drawable.track),
@@ -665,21 +685,17 @@ private fun SurveyCard(
                             shape          = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                             colors         = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor   = MaterialTheme.colorScheme.onErrorContainer
                             )
                         ) {
                             Icon(
-                                Icons.Default.Delete,
+                                painter            = painterResource(id = R.drawable.delete),
                                 contentDescription = null,
-                                tint               = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier           = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text(
-                                "Delete",
-                                fontSize = 13.sp,
-                                color    = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                            Text("Delete", fontSize = 13.sp)
                         }
                     }
                 }

@@ -11,12 +11,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -154,7 +150,7 @@ fun AdminSubmissionsScreen(
                 },
                 leadingIcon   = {
                     Icon(
-                        Icons.Default.Search,
+                        painter = painterResource(id = R.drawable.search),
                         contentDescription = null,
                         modifier           = Modifier.size(18.dp),
                         tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -247,7 +243,7 @@ private fun AdminSubmissionCard(
     onViewSurveyOnMap: ((String) -> Unit)?
 ) {
     val date = remember(item.submittedAt) {
-        SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(item.submittedAt))
+        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(item.submittedAt))
     }
 
     var expanded by remember { mutableStateOf(false) }
@@ -283,8 +279,10 @@ private fun AdminSubmissionCard(
                     shape = MaterialTheme.shapes.small
                 ) {
                     Icon(
-                        imageVector        = if (item.type == SubmissionType.COMPLAINT)
-                            Icons.Default.CameraAlt else Icons.Default.Videocam,
+                        painter            = painterResource(
+                            if (item.type == SubmissionType.COMPLAINT) R.drawable.camera
+                            else R.drawable.video
+                        ),
                         contentDescription = null,
                         modifier           = Modifier.padding(6.dp).size(16.dp),
                         tint               = if (item.type == SubmissionType.COMPLAINT)
@@ -343,6 +341,23 @@ private fun AdminSubmissionCard(
                 ) {
                     HorizontalDivider()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // View Details — always shown, on the left
+                        Button(
+                            onClick  = { onViewDetails() },
+                            modifier = Modifier.weight(1f),
+                            shape    = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            colors   = ButtonDefaults.buttonColors(containerColor = BrandBlue)
+                        ) {
+                            Icon(
+                                painter            = painterResource(id = R.drawable.detail),
+                                contentDescription = null,
+                                modifier           = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("View Details", style = MaterialTheme.typography.labelMedium)
+                        }
+
                         // View on Map — only shown when location data exists
                         if (hasMapLocation || hasSurveyTrack) {
                             Button(
@@ -366,17 +381,6 @@ private fun AdminSubmissionCard(
                                 Spacer(Modifier.width(4.dp))
                                 Text("View on Map", style = MaterialTheme.typography.labelMedium)
                             }
-                        }
-
-                        // View Details — always shown
-                        Button(
-                            onClick  = { onViewDetails() },
-                            modifier = Modifier.weight(1f),
-                            shape    = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            colors   = ButtonDefaults.buttonColors(containerColor = BrandBlue)
-                        ) {
-                            Text("View Details", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
