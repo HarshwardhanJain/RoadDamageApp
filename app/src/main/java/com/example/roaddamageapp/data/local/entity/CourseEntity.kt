@@ -19,5 +19,7 @@ data class CourseEntity(
     /** ACTIVE | COMPLETED | UPLOADING */
     val status: String = "ACTIVE",
     /** Server-assigned UUID after successful POST /surveys, null until then */
-    val serverSurveyId: String? = null
+    val serverSurveyId: String? = null,
+    /** AI analysis result synced from server: APPROVED | REJECTED | IN_REVIEW | "" */
+    val reviewStatus: String = ""
 )

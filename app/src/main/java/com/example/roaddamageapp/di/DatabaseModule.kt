@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.example.roaddamageapp.data.local.AppDatabase
 import com.example.roaddamageapp.data.local.MIGRATION_1_2
 import com.example.roaddamageapp.data.local.MIGRATION_2_3
+import com.example.roaddamageapp.data.local.MIGRATION_3_4
 import com.example.roaddamageapp.data.local.dao.*
 import dagger.Module
 import dagger.Provides
@@ -24,7 +25,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "road_damage.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
 
     @Provides fun provideCourseDao(db: AppDatabase): CourseDao = db.courseDao()
     @Provides fun provideVideoChunkDao(db: AppDatabase): VideoChunkDao = db.videoChunkDao()

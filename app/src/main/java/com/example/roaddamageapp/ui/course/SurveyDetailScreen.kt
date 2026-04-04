@@ -145,25 +145,12 @@ fun SurveyDetailScreen(
                 minLines      = 3
             )
 
-            // Date & status (read-only)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "Created: $date",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Black
-                )
-            }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.small
-            ) {
-                Text(
-                    course.status,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
+            // Date (read-only)
+            Text(
+                "Created: $date",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.Black
+            )
 
             HorizontalDivider()
 

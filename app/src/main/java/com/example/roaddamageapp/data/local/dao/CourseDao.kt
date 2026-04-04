@@ -34,6 +34,9 @@ interface CourseDao {
     @Query("UPDATE courses SET serverSurveyId = :serverId WHERE id = :id")
     suspend fun updateServerSurveyId(id: Long, serverId: String)
 
+    @Query("UPDATE courses SET reviewStatus = :reviewStatus WHERE serverSurveyId = :serverId")
+    suspend fun updateReviewStatus(serverId: String, reviewStatus: String)
+
     @Query("DELETE FROM courses WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 }

@@ -125,6 +125,22 @@ class CourseViewModel @Inject constructor(
         }
     }
 
+    /** Sync AI result (APPROVED / REJECTED) for all uploaded surveys that haven't reached a final state. */
+    fun syncReviewStatuses() {
+        viewModelScope.launch {
+            courses.value
+                .filter { it.serverSurveyId != null && it.reviewStatus !in listOf("APPROVED", "REJECTED") }
+                .forEach { course ->
+                    runCatching {
+                        val remote = apiService.getSurvey(course.serverSurveyId!!)
+                        if (remote.status != course.reviewStatus) {
+                            courseDao.updateReviewStatus(course.serverSurveyId, remote.status)
+                        }
+                    }
+                }
+        }
+    }
+
     fun completeCourse(courseId: Long) {
         viewModelScope.launch {
             courseDao.updateStatus(courseId, "COMPLETED")

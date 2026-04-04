@@ -11,6 +11,7 @@ import com.example.roaddamageapp.data.model.ChunkUploadResponse
 import com.example.roaddamageapp.data.model.ComplaintUploadResponse
 import com.example.roaddamageapp.data.model.SurveyCreateRequest
 import com.example.roaddamageapp.data.model.SurveyCreateResponse
+import com.example.roaddamageapp.data.model.SurveyDetailResponse
 import com.example.roaddamageapp.data.model.GenericMessageResponse
 import com.example.roaddamageapp.data.model.LoginRequest
 import com.example.roaddamageapp.data.model.LoginResponse
@@ -138,6 +139,9 @@ interface ApiService {
     ): GenericMessageResponse
 
     // ── Survey upload ─────────────────────────────────────────────────────────
+
+    @GET("surveys/{id}")
+    suspend fun getSurvey(@Path("id") id: String): SurveyDetailResponse
 
     @DELETE("surveys/{id}")
     suspend fun deleteSurvey(@Path("id") id: String): GenericMessageResponse

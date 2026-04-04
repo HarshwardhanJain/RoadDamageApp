@@ -95,7 +95,10 @@ fun MyComplaintsScreen(
     var selectedTab by remember { mutableIntStateOf(initialTab) }
 
     // Sync AI result status from server whenever this screen is opened
-    LaunchedEffect(Unit) { viewModel.syncReviewStatuses() }
+    LaunchedEffect(Unit) {
+        viewModel.syncReviewStatuses()
+        courseViewModel.syncReviewStatuses()
+    }
 
     val filteredComplaints = remember(complaints, searchQuery) {
         if (searchQuery.isBlank()) complaints
@@ -556,9 +559,9 @@ private fun SurveyCard(
 
                 Spacer(Modifier.width(12.dp))
 
-                // Content column — name paired with status chip, date alone
+                // Content column — name paired with upload chip, date paired with AI result
                 Column(modifier = Modifier.weight(1f)) {
-                    // Row 1: name ←→ survey status
+                    // Row 1: name ←→ upload status
                     Row(
                         modifier              = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -573,7 +576,7 @@ private fun SurveyCard(
                             modifier   = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(6.dp))
-                        SurveyStatusChip(course.status)
+                        SurveyUploadChip(course.status)
                     }
                     // Row 2: description (no chip)
                     if (course.description.isNotBlank()) {
@@ -585,12 +588,19 @@ private fun SurveyCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    // Row 3: date alone
-                    Text(
-                        date,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    // Row 3: date ←→ AI result (once available)
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            date,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        SurveyReviewChip(course.reviewStatus)
+                    }
                 }
 
                 Spacer(Modifier.width(8.dp))
@@ -681,7 +691,7 @@ private fun SurveyCard(
 @Composable
 private fun UploadStatusChip(status: String) {
     val (label, tint) = when (status) {
-        "SUBMITTED" -> "Submitted"  to Color(0xFF16A34A)
+        "SUBMITTED" -> "Uploaded"   to Color(0xFF16A34A)
         "UPLOADING" -> "Uploading…" to Color(0xFF2563EB)
         "FAILED"    -> "Failed"     to Color(0xFFDC2626)
         else        -> "Pending"    to Color(0xFF6B7280)
@@ -725,12 +735,33 @@ private fun ReviewResultChip(status: String) {
 }
 
 @Composable
-private fun SurveyStatusChip(status: String) {
+private fun SurveyUploadChip(status: String) {
     val (label, tint) = when (status) {
-        "COMPLETED" -> "Completed"  to Color(0xFF16A34A)
         "UPLOADING" -> "Uploading…" to Color(0xFF2563EB)
-        "ACTIVE"    -> "Active"     to Color(0xFF7C3AED)
+        "COMPLETED" -> "Uploaded"   to Color(0xFF16A34A)
         else        -> "Pending"    to Color(0xFF6B7280)
+    }
+    Surface(
+        color = tint.copy(alpha = 0.12f),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            label,
+            modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = tint,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun SurveyReviewChip(status: String) {
+    val (label, tint) = when (status) {
+        "APPROVED"  -> "AI: Approved" to Color(0xFF16A34A)
+        "REJECTED"  -> "AI: Rejected" to Color(0xFFDC2626)
+        "IN_REVIEW" -> "In Review"    to Color(0xFF7C3AED)
+        else        -> return  // show nothing while status is unknown
     }
     Surface(
         color = tint.copy(alpha = 0.12f),
