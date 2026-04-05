@@ -104,8 +104,8 @@ private fun CourseCard(course: CourseEntity, uploadStatus: String?, onClick: () 
                 )
                 // Both chips side by side
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (uploadStatus != null) UploadStatusChip(uploadStatus)
-                    ReviewStatusChip(reviewLabel)
+                    if (uploadStatus != null) SurveyChip(if (uploadStatus == "UPLOADED") "Uploaded" else "Uploading…")
+                    SurveyChip(reviewLabel.replace("_", " "), isRejected = course.reviewStatus == "REJECTED")
                 }
             }
             if (course.description.isNotBlank()) {
@@ -123,34 +123,14 @@ private fun CourseCard(course: CourseEntity, uploadStatus: String?, onClick: () 
 }
 
 @Composable
-private fun UploadStatusChip(status: String) {
-    val (containerColor, textColor) = when (status) {
-        "UPLOADED"  -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        else        -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer // UPLOADING
-    }
+private fun SurveyChip(label: String, isRejected: Boolean = false) {
+    val containerColor = if (isRejected) MaterialTheme.colorScheme.errorContainer
+                         else MaterialTheme.colorScheme.tertiaryContainer
+    val textColor      = if (isRejected) MaterialTheme.colorScheme.error
+                         else Color(0xFF1B7340)
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
-            status,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = textColor,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun ReviewStatusChip(status: String) {
-    val (containerColor, textColor) = when (status) {
-        "OPEN"      -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.tertiary
-        "APPROVED"  -> Color(0xFFDCF5E7) to Color(0xFF1B7340)
-        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
-        else        -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
-        Text(
-            status.replace("_", " "),
+            label,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
             color = textColor,

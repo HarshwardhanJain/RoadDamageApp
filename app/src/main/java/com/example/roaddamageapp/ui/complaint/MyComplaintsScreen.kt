@@ -98,11 +98,14 @@ fun MyComplaintsScreen(
 
     // Poll AI review results while the screen is visible; stop when it leaves composition
     LaunchedEffect(Unit) {
-        viewModel.syncReviewStatuses()
+        viewModel.startSyncPolling()
         courseViewModel.startSyncPolling()
     }
     DisposableEffect(Unit) {
-        onDispose { courseViewModel.stopSyncPolling() }
+        onDispose {
+            viewModel.stopSyncPolling()
+            courseViewModel.stopSyncPolling()
+        }
     }
 
     val filteredComplaints = remember(complaints, searchQuery) {
@@ -769,16 +772,13 @@ private fun ReviewResultChip(status: String) {
 
 @Composable
 private fun SurveyUploadChip(status: String) {
-    val (label, containerColor, textColor) = when (status) {
-        "UPLOADED"  -> Triple("Uploaded",   MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-        else        -> Triple("Uploading…", MaterialTheme.colorScheme.primaryContainer,   MaterialTheme.colorScheme.onPrimaryContainer)
-    }
-    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
+    val label = if (status == "UPLOADED") "Uploaded" else "Uploading…"
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
         Text(
             label,
             modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style      = MaterialTheme.typography.labelSmall,
-            color      = textColor,
+            color      = Color(0xFF1B7340),
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -786,12 +786,16 @@ private fun SurveyUploadChip(status: String) {
 
 @Composable
 private fun SurveyReviewChip(status: String) {
-    val (label, containerColor, textColor) = when (status) {
-        "IN_REVIEW" -> Triple("In Review",    MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
-        "APPROVED"  -> Triple("AI: Approved", Color(0xFFDCF5E7),                           Color(0xFF1B7340))
-        "REJECTED"  -> Triple("AI: Rejected", MaterialTheme.colorScheme.errorContainer,    MaterialTheme.colorScheme.error)
-        else        -> Triple("Open",         MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
+    val label          = when (status) {
+        "IN_REVIEW" -> "In Review"
+        "APPROVED"  -> "AI: Approved"
+        "REJECTED"  -> "AI: Rejected"
+        else        -> "Open"
     }
+    val containerColor = if (status == "REJECTED") MaterialTheme.colorScheme.errorContainer
+                         else MaterialTheme.colorScheme.tertiaryContainer
+    val textColor      = if (status == "REJECTED") MaterialTheme.colorScheme.error
+                         else Color(0xFF1B7340)
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             label,

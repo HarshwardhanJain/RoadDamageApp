@@ -13,6 +13,7 @@ import com.example.roaddamageapp.worker.UploadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -104,18 +105,45 @@ class ComplaintViewModel @Inject constructor(
     fun dismissGpsPrompt()           = _uiState.update { it.copy(showGpsPrompt = false) }
     fun onNavigated()                = _uiState.update { it.copy(submitted = false) }
 
-    /** Sync review status for all submitted complaints that haven't reached a final state. */
+    private var reviewSyncJob: Job? = null
+
+    fun startSyncPolling() {
+        if (reviewSyncJob?.isActive == true) return
+        reviewSyncJob = viewModelScope.launch {
+            while (true) {
+                val pending = complaints.value
+                    .filter { it.uploadStatus == "SUBMITTED" && it.serverComplaintId != null &&
+                               it.reviewStatus !in listOf("APPROVED", "REJECTED", "RESOLVED") }
+                if (pending.isEmpty()) break
+                pending.forEach { complaint ->
+                    runCatching {
+                        val remote = apiService.getComplaint(complaint.serverComplaintId!!)
+                        if (remote.status != complaint.reviewStatus) {
+                            complaintDao.updateReviewStatus(complaint.serverComplaintId!!, remote.status)
+                        }
+                    }
+                }
+                delay(8_000)
+            }
+        }
+    }
+
+    fun stopSyncPolling() {
+        reviewSyncJob?.cancel()
+        reviewSyncJob = null
+    }
+
+    /** One-shot sync — kept for callers that don't need the loop. */
     fun syncReviewStatuses() {
         viewModelScope.launch {
             complaints.value
                 .filter { it.uploadStatus == "SUBMITTED" && it.serverComplaintId != null &&
-                           it.reviewStatus !in listOf("APPROVED", "REJECTED") }
+                           it.reviewStatus !in listOf("APPROVED", "REJECTED", "RESOLVED") }
                 .forEach { complaint ->
                     runCatching {
-                        val serverId = complaint.serverComplaintId!!
-                        val remote   = apiService.getComplaint(serverId)
+                        val remote = apiService.getComplaint(complaint.serverComplaintId!!)
                         if (remote.status != complaint.reviewStatus) {
-                            complaintDao.updateReviewStatus(serverId, remote.status)
+                            complaintDao.updateReviewStatus(complaint.serverComplaintId!!, remote.status)
                         }
                     }
                 }
