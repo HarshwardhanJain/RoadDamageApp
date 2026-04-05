@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.roaddamageapp.data.model.AccountDeletionRequestBody
 import com.example.roaddamageapp.data.model.UpdateProfileRequest
 import com.example.roaddamageapp.data.remote.ApiService
+import com.example.roaddamageapp.data.repository.UserPreferencesRepository
 import com.example.roaddamageapp.util.UserSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +27,7 @@ import javax.inject.Inject
 class ProfileViewModel @Inject constructor(
     private val apiService: ApiService,
     private val userSession: UserSession,
+    private val userPrefsRepo: UserPreferencesRepository,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -43,6 +45,16 @@ class ProfileViewModel @Inject constructor(
 
     private val _accountDeleted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val accountDeleted: SharedFlow<Unit> = _accountDeleted.asSharedFlow()
+
+    private val _logoutEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val logoutEvent: SharedFlow<Unit> = _logoutEvent.asSharedFlow()
+
+    fun logout() {
+        viewModelScope.launch {
+            userPrefsRepo.clearToken()
+            _logoutEvent.emit(Unit)
+        }
+    }
 
     private val _avatarUri = MutableStateFlow<Uri?>(loadSavedAvatarUri())
     val avatarUri: StateFlow<Uri?> = _avatarUri.asStateFlow()

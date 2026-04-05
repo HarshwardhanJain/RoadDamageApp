@@ -409,7 +409,7 @@ private fun CitizenShell(
                 AlertsScreen()
             }
             composable("profile") {
-                ProfileScreen(userSession = userSession, onLogout = { viewModel.logout() })
+                ProfileScreen(userSession = userSession, onLogout = onLogout)
             }
             composable("surveys") {
                 MyComplaintsScreen(

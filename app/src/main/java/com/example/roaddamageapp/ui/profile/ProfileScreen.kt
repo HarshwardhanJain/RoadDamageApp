@@ -139,6 +139,9 @@ fun ProfileScreen(
     LaunchedEffect(Unit) {
         viewModel.accountDeleted.collect { onLogout() }
     }
+    LaunchedEffect(Unit) {
+        viewModel.logoutEvent.collect { onLogout() }
+    }
 
     val onBg = MaterialTheme.colorScheme.onBackground
     val errorColor = MaterialTheme.colorScheme.error
@@ -556,7 +559,7 @@ fun ProfileScreen(
 
             // Logout button
             Button(
-                onClick = onLogout,
+                onClick = { viewModel.logout() },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = errorColor)
