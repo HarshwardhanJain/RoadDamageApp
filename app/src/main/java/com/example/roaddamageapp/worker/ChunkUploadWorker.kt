@@ -92,10 +92,15 @@ class ChunkUploadWorker(
             // Auto-submit for AI analysis once all chunks of this survey are uploaded
             val pendingCount = videoChunkDao.getPendingCountForCourse(chunk.courseId)
             if (pendingCount == 0) {
-                runCatching { apiService.finalizeSurvey(surveyId) }.onFailure { e ->
-                    // 400 = already submitted; any other error is non-fatal for the upload
-                    android.util.Log.w("ChunkUploadWorker", "finalizeSurvey skipped: ${e.message}")
-                }
+                runCatching { apiService.finalizeSurvey(surveyId) }
+                    .onSuccess {
+                        // Immediately reflect IN_REVIEW in the local DB so the card updates at once
+                        courseDao.updateReviewStatus(surveyId, "IN_REVIEW")
+                    }
+                    .onFailure { e ->
+                        // 400 = already submitted; any other error is non-fatal for the upload
+                        android.util.Log.w("ChunkUploadWorker", "finalizeSurvey skipped: ${e.message}")
+                    }
             }
 
             Result.success()
