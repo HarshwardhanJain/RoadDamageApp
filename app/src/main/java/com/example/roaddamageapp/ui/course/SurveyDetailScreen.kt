@@ -151,12 +151,21 @@ fun SurveyDetailScreen(
                 readOnly      = !isEditable
             )
 
-            // Date (read-only)
-            Text(
-                "Created: $date",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.Black
-            )
+            // Date + review status
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Created: $date",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Black
+                )
+                if (course.reviewStatus.isNotEmpty()) {
+                    ReviewStatusBadge(course.reviewStatus)
+                }
+            }
 
             HorizontalDivider()
 
@@ -182,6 +191,25 @@ fun SurveyDetailScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReviewStatusBadge(reviewStatus: String) {
+    val (containerColor, textColor) = when (reviewStatus) {
+        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.tertiary
+        "APPROVED"  -> Color(0xFFDCF5E7) to Color(0xFF1B7340)
+        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+        else        -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
+        Text(
+            reviewStatus.replace("_", " "),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 

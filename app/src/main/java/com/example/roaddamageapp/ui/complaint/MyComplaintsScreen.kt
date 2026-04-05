@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,15 +90,19 @@ fun MyComplaintsScreen(
     viewModel: ComplaintViewModel = hiltViewModel(),
     courseViewModel: CourseViewModel = hiltViewModel()
 ) {
-    val complaints by viewModel.complaints.collectAsStateWithLifecycle()
-    val courses by courseViewModel.courses.collectAsStateWithLifecycle()
+    val complaints    by viewModel.complaints.collectAsStateWithLifecycle()
+    val courses       by courseViewModel.courses.collectAsStateWithLifecycle()
+    val uploadStatuses by courseViewModel.courseUploadStatuses.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(initialTab) }
 
-    // Sync AI result status from server whenever this screen is opened
+    // Poll AI review results while the screen is visible; stop when it leaves composition
     LaunchedEffect(Unit) {
         viewModel.syncReviewStatuses()
-        courseViewModel.syncReviewStatuses()
+        courseViewModel.startSyncPolling()
+    }
+    DisposableEffect(Unit) {
+        onDispose { courseViewModel.stopSyncPolling() }
     }
 
     val filteredComplaints = remember(complaints, searchQuery) {
@@ -239,10 +244,11 @@ fun MyComplaintsScreen(
                     ) {
                         items(filteredCourses, key = { it.id }) { course ->
                             SurveyCard(
-                                course = course,
-                                onDelete = { courseViewModel.deleteCourse(it) },
+                                course        = course,
+                                uploadStatus  = uploadStatuses[course.id],
+                                onDelete      = { courseViewModel.deleteCourse(it) },
                                 onViewTrackOnMap = onViewTrackOnMap,
-                                onEdit = onEditCourse
+                                onEdit        = onEditCourse
                             )
                         }
                     }
@@ -504,6 +510,7 @@ private fun ComplaintCard(
 @Composable
 private fun SurveyCard(
     course: CourseEntity,
+    uploadStatus: String?,
     onDelete: (CourseEntity) -> Unit,
     onViewTrackOnMap: ((Long) -> Unit)?,
     onEdit: ((Long) -> Unit)?
@@ -584,7 +591,7 @@ private fun SurveyCard(
                             modifier   = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(6.dp))
-                        SurveyUploadChip(course.status)
+                        if (uploadStatus != null) SurveyUploadChip(uploadStatus)
                     }
                     // Row 2: description (no chip)
                     if (course.description.isNotBlank()) {
@@ -762,20 +769,16 @@ private fun ReviewResultChip(status: String) {
 
 @Composable
 private fun SurveyUploadChip(status: String) {
-    val label = when (status) {
-        "UPLOADING" -> "Uploading…"
-        "COMPLETED" -> "Uploaded"
-        else        -> "Pending"
+    val (label, containerColor, textColor) = when (status) {
+        "UPLOADED"  -> Triple("Uploaded",   MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        else        -> Triple("Uploading…", MaterialTheme.colorScheme.primaryContainer,   MaterialTheme.colorScheme.onPrimaryContainer)
     }
-    Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        shape = MaterialTheme.shapes.small
-    ) {
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             label,
             modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style      = MaterialTheme.typography.labelSmall,
-            color      = MaterialTheme.colorScheme.tertiary,
+            color      = textColor,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -783,20 +786,12 @@ private fun SurveyUploadChip(status: String) {
 
 @Composable
 private fun SurveyReviewChip(status: String) {
-    val label = when (status) {
-        "APPROVED"  -> "AI: Approved"
-        "REJECTED"  -> "AI: Rejected"
-        "IN_REVIEW" -> "In Review"
-        else        -> return  // show nothing while status is unknown
+    val (label, containerColor, textColor) = when (status) {
+        "IN_REVIEW" -> Triple("In Review",    MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
+        "APPROVED"  -> Triple("AI: Approved", Color(0xFFDCF5E7),                           Color(0xFF1B7340))
+        "REJECTED"  -> Triple("AI: Rejected", MaterialTheme.colorScheme.errorContainer,    MaterialTheme.colorScheme.error)
+        else        -> Triple("Open",         MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
     }
-    val containerColor = if (status == "REJECTED")
-        MaterialTheme.colorScheme.errorContainer
-    else
-        MaterialTheme.colorScheme.tertiaryContainer
-    val textColor = if (status == "REJECTED")
-        MaterialTheme.colorScheme.error
-    else
-        MaterialTheme.colorScheme.tertiary
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             label,

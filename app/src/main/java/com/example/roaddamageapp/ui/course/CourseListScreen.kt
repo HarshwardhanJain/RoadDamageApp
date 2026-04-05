@@ -28,7 +28,8 @@ fun CourseListScreen(
     onBack: () -> Unit,
     viewModel: CourseViewModel = hiltViewModel()
 ) {
-    val courses by viewModel.courses.collectAsStateWithLifecycle()
+    val courses        by viewModel.courses.collectAsStateWithLifecycle()
+    val uploadStatuses by viewModel.courseUploadStatuses.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -68,8 +69,9 @@ fun CourseListScreen(
             ) {
                 items(courses, key = { it.id }) { course ->
                     CourseCard(
-                        course  = course,
-                        onClick = { onStartRecording(course.id) }
+                        course        = course,
+                        uploadStatus  = uploadStatuses[course.id],
+                        onClick       = { onStartRecording(course.id) }
                     )
                 }
             }
@@ -78,53 +80,81 @@ fun CourseListScreen(
 }
 
 @Composable
-private fun CourseCard(course: CourseEntity, onClick: () -> Unit) {
+private fun CourseCard(course: CourseEntity, uploadStatus: String?, onClick: () -> Unit) {
     val dateStr = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
         .format(Date(course.createdAt))
+
+    // Map empty reviewStatus to "OPEN" for display
+    val reviewLabel = if (course.reviewStatus.isEmpty()) "OPEN" else course.reviewStatus
 
     Card(
         modifier  = Modifier.fillMaxWidth().clickable { onClick() },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(course.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    StatusChip(course.status)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    course.name,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                // Both chips side by side
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (uploadStatus != null) UploadStatusChip(uploadStatus)
+                    ReviewStatusChip(reviewLabel)
                 }
-                if (course.description.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        course.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Black
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(dateStr, style = MaterialTheme.typography.labelSmall, color = Color.Black)
             }
+            if (course.description.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    course.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Black
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(dateStr, style = MaterialTheme.typography.labelSmall, color = Color.Black)
         }
     }
 }
 
 @Composable
-private fun StatusChip(status: String) {
-    val color = when (status) {
-        "ACTIVE"    -> MaterialTheme.colorScheme.primaryContainer
-        "COMPLETED" -> MaterialTheme.colorScheme.secondaryContainer
-        else        -> MaterialTheme.colorScheme.tertiaryContainer
+private fun UploadStatusChip(status: String) {
+    val (containerColor, textColor) = when (status) {
+        "UPLOADED"  -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        else        -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer // UPLOADING
     }
-    Surface(color = color, shape = MaterialTheme.shapes.small) {
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             status,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun ReviewStatusChip(status: String) {
+    val (containerColor, textColor) = when (status) {
+        "OPEN"      -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.tertiary
+        "APPROVED"  -> Color(0xFFDCF5E7) to Color(0xFF1B7340)
+        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+        else        -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
+        Text(
+            status.replace("_", " "),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

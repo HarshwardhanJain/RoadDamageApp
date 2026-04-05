@@ -36,4 +36,7 @@ interface VideoChunkDao {
 
     @Query("SELECT COUNT(*) FROM video_chunks WHERE courseId = :courseId AND uploadStatus != 'UPLOADED'")
     suspend fun getPendingCountForCourse(courseId: Long): Int
+
+    @Query("SELECT * FROM video_chunks ORDER BY recordedAt ASC")
+    fun getAllChunks(): Flow<List<VideoChunkEntity>>
 }

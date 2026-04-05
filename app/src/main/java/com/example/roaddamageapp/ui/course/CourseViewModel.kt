@@ -12,6 +12,9 @@ import com.example.roaddamageapp.data.remote.ApiService
 import com.example.roaddamageapp.util.UserSession
 import com.example.roaddamageapp.worker.UploadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +45,25 @@ class CourseViewModel @Inject constructor(
 
     val courses: StateFlow<List<CourseEntity>> = courseDao.getCoursesByUser(userSession.userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /**
+     * Maps each courseId to its upload status derived from chunk states:
+     * null  → no chunks yet (nothing to show)
+     * "UPLOADING" → at least one chunk is not yet uploaded
+     * "UPLOADED"  → all chunks are uploaded
+     */
+    val courseUploadStatuses: StateFlow<Map<Long, String?>> =
+        combine(courses, videoChunkDao.getAllChunks()) { courseList, allChunks ->
+            val chunksByCourse = allChunks.groupBy { it.courseId }
+            courseList.associate { course ->
+                val chunks = chunksByCourse[course.id] ?: emptyList()
+                course.id to when {
+                    chunks.isEmpty() -> null
+                    chunks.all { it.uploadStatus == "UPLOADED" } -> "UPLOADED"
+                    else -> "UPLOADING"
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     fun getChunksForCourse(courseId: Long) = videoChunkDao.getChunksForCourse(courseId)
 
@@ -125,7 +147,39 @@ class CourseViewModel @Inject constructor(
         }
     }
 
-    /** Sync AI result (APPROVED / REJECTED) for all uploaded surveys that haven't reached a final state. */
+    private var reviewSyncJob: Job? = null
+
+    /**
+     * Start polling the server for AI review results.
+     * Keeps re-syncing every 8 s while any survey is IN_REVIEW; stops once all reach a final state.
+     * Safe to call multiple times — only one poll loop runs at a time.
+     */
+    fun startSyncPolling() {
+        if (reviewSyncJob?.isActive == true) return
+        reviewSyncJob = viewModelScope.launch {
+            while (true) {
+                val pending = courses.value
+                    .filter { it.serverSurveyId != null && it.reviewStatus !in listOf("APPROVED", "REJECTED") }
+                if (pending.isEmpty()) break
+                pending.forEach { course ->
+                    runCatching {
+                        val remote = apiService.getSurvey(course.serverSurveyId!!)
+                        if (remote.status != course.reviewStatus) {
+                            courseDao.updateReviewStatus(course.serverSurveyId!!, remote.status)
+                        }
+                    }
+                }
+                delay(8_000)
+            }
+        }
+    }
+
+    fun stopSyncPolling() {
+        reviewSyncJob?.cancel()
+        reviewSyncJob = null
+    }
+
+    /** One-shot sync — still available for callers that don't need the loop. */
     fun syncReviewStatuses() {
         viewModelScope.launch {
             courses.value
@@ -134,7 +188,7 @@ class CourseViewModel @Inject constructor(
                     runCatching {
                         val remote = apiService.getSurvey(course.serverSurveyId!!)
                         if (remote.status != course.reviewStatus) {
-                            courseDao.updateReviewStatus(course.serverSurveyId, remote.status)
+                            courseDao.updateReviewStatus(course.serverSurveyId!!, remote.status)
                         }
                     }
                 }
