@@ -55,7 +55,9 @@ fun SurveyDetailScreen(
     var name        by remember(course.id) { mutableStateOf(course.name) }
     var description by remember(course.id) { mutableStateOf(course.description) }
 
-    val hasChanges = name != course.name || description != course.description
+    val isEditable = course.reviewStatus.isEmpty()
+
+    val hasChanges = isEditable && (name != course.name || description != course.description)
 
     val isDuplicateTitle = remember(name, courses, complaints) {
         val trimmed = name.trim()
@@ -70,8 +72,10 @@ fun SurveyDetailScreen(
     LaunchedEffect(hasChanges) { onHasChanges(hasChanges) }
 
     SideEffect {
-        onRegisterSaveAction {
-            viewModel.updateCourse(course, name, description)
+        if (isEditable) {
+            onRegisterSaveAction { viewModel.updateCourse(course, name, description) }
+        } else {
+            onRegisterSaveAction(null)
         }
     }
     DisposableEffect(Unit) { onDispose { onRegisterSaveAction(null) } }
@@ -107,7 +111,7 @@ fun SurveyDetailScreen(
                             viewModel.updateCourse(course, name, description)
                             onBack()
                         },
-                        enabled = hasChanges && !isDuplicateTitle
+                        enabled = isEditable && hasChanges && !isDuplicateTitle
                     ) {
                         Text("Save", fontWeight = FontWeight.SemiBold)
                     }
@@ -126,10 +130,11 @@ fun SurveyDetailScreen(
             // Name
             OutlinedTextField(
                 value          = name,
-                onValueChange  = { name = it },
+                onValueChange  = { if (isEditable) name = it },
                 label          = { Text("Survey Name") },
                 modifier       = Modifier.fillMaxWidth(),
                 singleLine     = true,
+                readOnly       = !isEditable,
                 isError        = isDuplicateTitle,
                 supportingText = if (isDuplicateTitle) {
                     { Text("Title already in use") }
@@ -139,10 +144,11 @@ fun SurveyDetailScreen(
             // Description
             OutlinedTextField(
                 value         = description,
-                onValueChange = { description = it },
+                onValueChange = { if (isEditable) description = it },
                 label         = { Text("Description") },
                 modifier      = Modifier.fillMaxWidth(),
-                minLines      = 3
+                minLines      = 3,
+                readOnly      = !isEditable
             )
 
             // Date (read-only)

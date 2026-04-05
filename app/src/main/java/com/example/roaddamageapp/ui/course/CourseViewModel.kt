@@ -151,6 +151,20 @@ class CourseViewModel @Inject constructor(
         }
     }
 
+    /** Delete the survey silently if the user backs out before recording any video.
+     *  Suspend so the caller can await full completion (including server DELETE) before navigating. */
+    suspend fun deleteIfEmpty(courseId: Long) {
+        val chunks = videoChunkDao.getChunksForCourse(courseId).first()
+        if (chunks.isEmpty()) {
+            val course = courseDao.getById(courseId) ?: return
+            cancelAndCleanCourse(courseId)
+            courseDao.delete(course)
+            course.serverSurveyId?.let { serverId ->
+                runCatching { apiService.deleteSurvey(serverId) }
+            }
+        }
+    }
+
     fun updateCourse(course: CourseEntity, newName: String, newDescription: String) {
         viewModelScope.launch {
             courseDao.update(course.copy(name = newName.trim(), description = newDescription.trim()))

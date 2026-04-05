@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.local.entity.VideoChunkEntity
 import com.example.roaddamageapp.service.RecordingStateHolder
@@ -91,6 +93,7 @@ fun RecordingScreen(
     courseViewModel: CourseViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val info by viewModel.recordingInfo.collectAsStateWithLifecycle()
     val chunks by courseViewModel.getChunksForCourse(courseId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -100,7 +103,15 @@ fun RecordingScreen(
     val isRecording = info.status == RecordingStateHolder.Status.RECORDING
     var showGpsDialog by remember { mutableStateOf(false) }
 
+    fun handleBack() {
+        coroutineScope.launch {
+            courseViewModel.deleteIfEmpty(courseId)
+            onBack()
+        }
+    }
+
     BackHandler(enabled = showChunkList) { showChunkList = false }
+    BackHandler(enabled = !showChunkList && chunks.isEmpty()) { handleBack() }
 
     if (showGpsDialog) {
         AlertDialog(
@@ -149,7 +160,7 @@ fun RecordingScreen(
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     } else {
-                        TextButton(onClick = onBack) { Text("Cancel") }
+                        TextButton(onClick = { handleBack() }) { Text("Cancel") }
                     }
                 },
                 actions = {
