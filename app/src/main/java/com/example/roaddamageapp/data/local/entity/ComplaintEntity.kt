@@ -27,7 +27,7 @@ data class ComplaintEntity(
     val uploadStatus: String = "PENDING",
     /** Server-assigned ID after successful submission */
     val serverComplaintId: String? = null,
-    /** OPEN | IN_REVIEW | RESOLVED | REJECTED — set after server sync */
+    /** OPEN | IN_REVIEW | APPROVED | REJECTED — set after server sync */
     val reviewStatus: String = "OPEN",
     val retryCount: Int = 0
 )

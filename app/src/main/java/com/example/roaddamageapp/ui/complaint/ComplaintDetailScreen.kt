@@ -7,14 +7,20 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.example.roaddamageapp.R
+import com.example.roaddamageapp.ui.theme.BrandBlue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -59,7 +65,9 @@ fun ComplaintDetailScreen(
             CenterAlignedTopAppBar(
                 title = { Text("Complaint Details") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
                 }
             )
         }
@@ -69,106 +77,181 @@ fun ComplaintDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Location + date
+            // Metadata card
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Submitted: $date", style = MaterialTheme.typography.bodySmall, color = Color.Black)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MetaRow(icon = painterResource(R.drawable.calendar), text = date)
+                        if (complaint.reviewStatus.isNotEmpty()) {
+                            ReviewStatusBadge(complaint.reviewStatus)
+                        }
+                    }
                     if (complaint.latitude != 0.0 && complaint.longitude != 0.0) {
-                        Text(
-                            "Location: ${"%.5f".format(complaint.latitude)}, ${"%.5f".format(complaint.longitude)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.Black
+                        MetaRow(
+                            icon = painterResource(R.drawable.map_flag),
+                            text = "${"%.5f".format(complaint.latitude)}, ${"%.5f".format(complaint.longitude)}"
                         )
                     }
                 }
             }
 
             // Damage type
-            Text("Damage Type", style = MaterialTheme.typography.labelLarge)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement   = Arrangement.spacedBy(4.dp)
-            ) {
-                DAMAGE_TYPES.forEach { type ->
-                    FilterChip(
-                        selected = complaint.damageType == type,
-                        onClick  = {},
-                        label    = { Text(type) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Damage Type",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement   = Arrangement.spacedBy(4.dp)
+                ) {
+                    DAMAGE_TYPES.forEach { type ->
+                        FilterChip(
+                            selected = complaint.damageType == type,
+                            onClick  = {},
+                            label    = { Text(type) }
+                        )
+                    }
                 }
             }
 
-            // Title
-            OutlinedTextField(
-                value         = complaint.title,
-                onValueChange = {},
-                label         = { Text("Title") },
-                readOnly      = true,
-                singleLine    = true,
-                modifier      = Modifier.fillMaxWidth()
-            )
+            // Title & Description — read-only info fields
+            InfoField(label = "Title", value = complaint.title)
+            InfoField(label = "Description", value = complaint.description, minLines = 3)
 
-            // Description
-            OutlinedTextField(
-                value         = complaint.description,
-                onValueChange = {},
-                label         = { Text("Description") },
-                readOnly      = true,
-                minLines      = 3,
-                modifier      = Modifier.fillMaxWidth()
-            )
-
-            // Photo — view only, tap to fullscreen
-            val photoFile = complaint.localMediaPath?.let { File(it) }
-            if (photoFile != null && photoFile.exists()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(Uri.fromFile(photoFile))
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = "Complaint photo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { showPhotoFullscreen = true }
+            // Photo — tap to fullscreen
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Photo",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val photoFile = complaint.localMediaPath?.let { File(it) }
+                if (photoFile != null && photoFile.exists()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(Uri.fromFile(photoFile))
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "Complaint photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showPhotoFullscreen = true }
+                    )
 
-                if (showPhotoFullscreen) {
-                    Dialog(
-                        onDismissRequest = { showPhotoFullscreen = false },
-                        properties = DialogProperties(usePlatformDefaultWidth = false)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black)
-                                .clickable { showPhotoFullscreen = false },
-                            contentAlignment = Alignment.Center
+                    if (showPhotoFullscreen) {
+                        Dialog(
+                            onDismissRequest = { showPhotoFullscreen = false },
+                            properties = DialogProperties(usePlatformDefaultWidth = false)
                         ) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(context)
-                                    .data(Uri.fromFile(photoFile))
-                                    .crossfade(true)
-                                    .build(),
-                                contentDescription = "Complaint photo fullscreen",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black)
+                                    .clickable { showPhotoFullscreen = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(Uri.fromFile(photoFile))
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = "Complaint photo fullscreen",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(80.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                "No photo attached",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
-            } else {
-                Text(
-                    "No photo attached",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Black
-                )
             }
+        }
+    }
+}
+
+@Composable
+private fun ReviewStatusBadge(reviewStatus: String) {
+    val (containerColor, textColor) = when (reviewStatus) {
+        "REJECTED" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+        else       -> MaterialTheme.colorScheme.primaryContainer to BrandBlue
+    }
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
+        Text(
+            reviewStatus.replace("_", " "),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun MetaRow(icon: Painter, text: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun InfoField(label: String, value: String, minLines: Int = 1) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                value,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                minLines = minLines
+            )
         }
     }
 }

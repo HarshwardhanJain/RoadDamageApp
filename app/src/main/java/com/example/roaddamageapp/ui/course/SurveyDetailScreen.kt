@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import com.example.roaddamageapp.R
+import com.example.roaddamageapp.ui.theme.BrandBlue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -103,7 +108,9 @@ fun SurveyDetailScreen(
             CenterAlignedTopAppBar(
                 title = { Text("Survey Details") },
                 navigationIcon = {
-                    TextButton(onClick = { handleBack() }) { Text("Back") }
+                    IconButton(onClick = { handleBack() }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
                 },
                 actions = {
                     TextButton(
@@ -127,6 +134,37 @@ fun SurveyDetailScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Metadata card — date + review status
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.calendar),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            date,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (course.reviewStatus.isNotEmpty()) {
+                        ReviewStatusBadge(course.reviewStatus)
+                    }
+                }
+            }
+
             // Name
             OutlinedTextField(
                 value          = name,
@@ -151,22 +189,6 @@ fun SurveyDetailScreen(
                 readOnly      = !isEditable
             )
 
-            // Date + review status
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Created: $date",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Black
-                )
-                if (course.reviewStatus.isNotEmpty()) {
-                    ReviewStatusBadge(course.reviewStatus)
-                }
-            }
-
             HorizontalDivider()
 
             // Video recordings section
@@ -177,13 +199,20 @@ fun SurveyDetailScreen(
             )
 
             if (chunks.isEmpty()) {
-                Box(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(120.dp),
-                    contentAlignment = Alignment.Center
+                        .height(100.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("No recordings yet", color = Color.Black)
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            "No recordings yet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             } else {
                 chunks.forEach { chunk ->
@@ -197,10 +226,8 @@ fun SurveyDetailScreen(
 @Composable
 private fun ReviewStatusBadge(reviewStatus: String) {
     val (containerColor, textColor) = when (reviewStatus) {
-        "IN_REVIEW" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.tertiary
-        "APPROVED"  -> Color(0xFFDCF5E7) to Color(0xFF1B7340)
         "REJECTED"  -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
-        else        -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+        else        -> MaterialTheme.colorScheme.primaryContainer to BrandBlue
     }
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
@@ -234,26 +261,20 @@ private fun VideoChunkPlayer(chunk: VideoChunkEntity) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(chunkDate, style = MaterialTheme.typography.labelSmall, color = Color.Black)
-                Surface(
-                    color = if (chunk.uploadStatus == "UPLOADED")
-                        MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        chunk.uploadStatus,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
+                Text(
+                    chunkDate,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                UploadStatusBadge(chunk.uploadStatus)
             }
 
             if (chunk.timeOfDay.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     chunk.timeOfDay,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.Black
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -332,5 +353,22 @@ private fun VideoChunkPlayer(chunk: VideoChunkEntity) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UploadStatusBadge(status: String) {
+    val (containerColor, textColor) = when (status) {
+        "FAILED" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+        else     -> MaterialTheme.colorScheme.primaryContainer to BrandBlue
+    }
+    Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
+        Text(
+            status,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
+            fontWeight = FontWeight.Medium
+        )
     }
 }

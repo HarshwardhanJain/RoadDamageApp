@@ -748,7 +748,6 @@ private fun ReviewResultChip(status: String) {
         "IN_REVIEW" -> "In Review"
         "APPROVED"  -> "AI: Approved"
         "REJECTED"  -> "AI: Rejected"
-        "RESOLVED"  -> "Resolved"
         else        -> return
     }
     val containerColor = if (status == "REJECTED")
@@ -773,12 +772,12 @@ private fun ReviewResultChip(status: String) {
 @Composable
 private fun SurveyUploadChip(status: String) {
     val label = if (status == "UPLOADED") "Uploaded" else "Uploading…"
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
         Text(
             label,
             modifier   = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style      = MaterialTheme.typography.labelSmall,
-            color      = Color(0xFF1B7340),
+            color      = BrandBlue,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -793,9 +792,9 @@ private fun SurveyReviewChip(status: String) {
         else        -> "Open"
     }
     val containerColor = if (status == "REJECTED") MaterialTheme.colorScheme.errorContainer
-                         else MaterialTheme.colorScheme.tertiaryContainer
+                         else MaterialTheme.colorScheme.primaryContainer
     val textColor      = if (status == "REJECTED") MaterialTheme.colorScheme.error
-                         else Color(0xFF1B7340)
+                         else BrandBlue
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             label,

@@ -113,7 +113,7 @@ class ComplaintViewModel @Inject constructor(
             while (true) {
                 val pending = complaints.value
                     .filter { it.uploadStatus == "SUBMITTED" && it.serverComplaintId != null &&
-                               it.reviewStatus !in listOf("APPROVED", "REJECTED", "RESOLVED") }
+                               it.reviewStatus !in listOf("APPROVED", "REJECTED") }
                 if (pending.isEmpty()) break
                 pending.forEach { complaint ->
                     runCatching {
@@ -138,7 +138,7 @@ class ComplaintViewModel @Inject constructor(
         viewModelScope.launch {
             complaints.value
                 .filter { it.uploadStatus == "SUBMITTED" && it.serverComplaintId != null &&
-                           it.reviewStatus !in listOf("APPROVED", "REJECTED", "RESOLVED") }
+                           it.reviewStatus !in listOf("APPROVED", "REJECTED") }
                 .forEach { complaint ->
                     runCatching {
                         val remote = apiService.getComplaint(complaint.serverComplaintId!!)

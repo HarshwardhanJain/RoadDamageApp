@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roaddamageapp.data.local.entity.CourseEntity
+import com.example.roaddamageapp.ui.theme.BrandBlue
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -125,9 +126,9 @@ private fun CourseCard(course: CourseEntity, uploadStatus: String?, onClick: () 
 @Composable
 private fun SurveyChip(label: String, isRejected: Boolean = false) {
     val containerColor = if (isRejected) MaterialTheme.colorScheme.errorContainer
-                         else MaterialTheme.colorScheme.tertiaryContainer
+                         else MaterialTheme.colorScheme.primaryContainer
     val textColor      = if (isRejected) MaterialTheme.colorScheme.error
-                         else Color(0xFF1B7340)
+                         else BrandBlue
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             label,
