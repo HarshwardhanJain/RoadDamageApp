@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import com.example.roaddamageapp.R
 import com.example.roaddamageapp.ui.theme.BrandBlue
 import androidx.compose.ui.unit.dp
@@ -110,7 +111,7 @@ fun ComplaintDetailScreen(
                 Text(
                     "Damage Type",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.Black
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -135,7 +136,7 @@ fun ComplaintDetailScreen(
                 Text(
                     "Photo",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.Black
                 )
                 val photoFile = complaint.localMediaPath?.let { File(it) }
                 if (photoFile != null && photoFile.exists()) {
@@ -189,7 +190,7 @@ fun ComplaintDetailScreen(
                             Text(
                                 "No photo attached",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = Color.Black
                             )
                         }
                     }
@@ -211,7 +212,7 @@ private fun ReviewStatusBadge(reviewStatus: String) {
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
             color = textColor,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
@@ -228,7 +229,7 @@ private fun MetaRow(icon: Painter, text: String) {
             modifier = Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = Color.Black)
     }
 }
 
@@ -238,7 +239,7 @@ private fun InfoField(label: String, value: String, minLines: Int = 1) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary
+            color = Color.Black
         )
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -249,7 +250,7 @@ private fun InfoField(label: String, value: String, minLines: Int = 1) {
                 value,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color.Black,
                 minLines = minLines
             )
         }

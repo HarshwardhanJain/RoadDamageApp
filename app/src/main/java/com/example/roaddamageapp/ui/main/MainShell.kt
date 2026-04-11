@@ -399,10 +399,8 @@ private fun CitizenShell(
                 arguments = listOf(navArgument("courseId") { type = NavType.LongType })
             ) { back ->
                 SurveyDetailScreen(
-                    courseId             = back.arguments!!.getLong("courseId"),
-                    onBack               = { innerNav.popBackStack() },
-                    onHasChanges         = { hasUnsavedChanges = it },
-                    onRegisterSaveAction = { saveActionRef.value = it }
+                    courseId = back.arguments!!.getLong("courseId"),
+                    onBack   = { innerNav.popBackStack() }
                 )
             }
             composable("alerts") {

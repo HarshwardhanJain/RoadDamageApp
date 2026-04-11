@@ -1,7 +1,6 @@
 package com.example.roaddamageapp.ui.course
 
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,8 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import com.example.roaddamageapp.R
-import com.example.roaddamageapp.ui.theme.BrandBlue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -29,9 +26,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.local.entity.VideoChunkEntity
-import com.example.roaddamageapp.ui.complaint.ComplaintViewModel
 import com.example.roaddamageapp.ui.components.FullScreenLoading
+import com.example.roaddamageapp.ui.theme.BrandBlue
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,61 +40,15 @@ import java.util.Locale
 fun SurveyDetailScreen(
     courseId: Long,
     onBack: () -> Unit,
-    onHasChanges: (Boolean) -> Unit = {},
-    onRegisterSaveAction: ((() -> Unit)?) -> Unit = {},
-    viewModel: CourseViewModel = hiltViewModel(),
-    complaintViewModel: ComplaintViewModel = hiltViewModel()
+    viewModel: CourseViewModel = hiltViewModel()
 ) {
-    val courses    by viewModel.courses.collectAsStateWithLifecycle()
-    val complaints by complaintViewModel.complaints.collectAsStateWithLifecycle()
-    val chunks     by viewModel.getChunksForCourse(courseId).collectAsStateWithLifecycle(emptyList())
-    val course     = courses.firstOrNull { it.id == courseId }
+    val courses by viewModel.courses.collectAsStateWithLifecycle()
+    val chunks  by viewModel.getChunksForCourse(courseId).collectAsStateWithLifecycle(emptyList())
+    val course  = courses.firstOrNull { it.id == courseId }
 
     if (course == null) {
         FullScreenLoading()
         return
-    }
-
-    var name        by remember(course.id) { mutableStateOf(course.name) }
-    var description by remember(course.id) { mutableStateOf(course.description) }
-
-    val isEditable = course.reviewStatus.isEmpty()
-
-    val hasChanges = isEditable && (name != course.name || description != course.description)
-
-    val isDuplicateTitle = remember(name, courses, complaints) {
-        val trimmed = name.trim()
-        trimmed.isNotBlank() && (
-            courses.any    { it.name.trim().equals(trimmed, ignoreCase = true) && it.id != courseId } ||
-            complaints.any { it.title.trim().equals(trimmed, ignoreCase = true) }
-        )
-    }
-
-    var showDiscardDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(hasChanges) { onHasChanges(hasChanges) }
-
-    SideEffect {
-        if (isEditable) {
-            onRegisterSaveAction { viewModel.updateCourse(course, name, description) }
-        } else {
-            onRegisterSaveAction(null)
-        }
-    }
-    DisposableEffect(Unit) { onDispose { onRegisterSaveAction(null) } }
-
-    BackHandler(hasChanges) { showDiscardDialog = true }
-
-    fun handleBack() { if (hasChanges) showDiscardDialog = true else onBack() }
-
-    if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Unsaved changes") },
-            text  = { Text("Discard your changes and go back?") },
-            confirmButton   = { TextButton(onClick = { showDiscardDialog = false; onBack() }) { Text("Discard") } },
-            dismissButton   = { TextButton(onClick = { showDiscardDialog = false }) { Text("Keep Editing") } }
-        )
     }
 
     val date = remember(course.createdAt) {
@@ -108,19 +60,8 @@ fun SurveyDetailScreen(
             CenterAlignedTopAppBar(
                 title = { Text("Survey Details") },
                 navigationIcon = {
-                    IconButton(onClick = { handleBack() }) {
+                    IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    TextButton(
-                        onClick = {
-                            viewModel.updateCourse(course, name, description)
-                            onBack()
-                        },
-                        enabled = isEditable && hasChanges && !isDuplicateTitle
-                    ) {
-                        Text("Save", fontWeight = FontWeight.SemiBold)
                     }
                 }
             )
@@ -132,7 +73,7 @@ fun SurveyDetailScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // Metadata card — date + review status
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -144,7 +85,7 @@ fun SurveyDetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -156,7 +97,7 @@ fun SurveyDetailScreen(
                         Text(
                             date,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = Color.Black
                         )
                     }
                     if (course.reviewStatus.isNotEmpty()) {
@@ -165,37 +106,17 @@ fun SurveyDetailScreen(
                 }
             }
 
-            // Name
-            OutlinedTextField(
-                value          = name,
-                onValueChange  = { if (isEditable) name = it },
-                label          = { Text("Survey Name") },
-                modifier       = Modifier.fillMaxWidth(),
-                singleLine     = true,
-                readOnly       = !isEditable,
-                isError        = isDuplicateTitle,
-                supportingText = if (isDuplicateTitle) {
-                    { Text("Title already in use") }
-                } else null
-            )
-
-            // Description
-            OutlinedTextField(
-                value         = description,
-                onValueChange = { if (isEditable) description = it },
-                label         = { Text("Description") },
-                modifier      = Modifier.fillMaxWidth(),
-                minLines      = 3,
-                readOnly      = !isEditable
-            )
+            // Name & Description — read-only info fields
+            InfoField(label = "Survey Name", value = course.name)
+            InfoField(label = "Description", value = course.description, minLines = 3)
 
             HorizontalDivider()
 
             // Video recordings section
             Text(
                 "Recordings (${chunks.size})",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.Black
             )
 
             if (chunks.isEmpty()) {
@@ -210,7 +131,7 @@ fun SurveyDetailScreen(
                         Text(
                             "No recordings yet",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color.Black
                         )
                     }
                 }
@@ -224,10 +145,34 @@ fun SurveyDetailScreen(
 }
 
 @Composable
+private fun InfoField(label: String, value: String, minLines: Int = 1) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.Black
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                value,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.Black,
+                minLines = minLines
+            )
+        }
+    }
+}
+
+@Composable
 private fun ReviewStatusBadge(reviewStatus: String) {
     val (containerColor, textColor) = when (reviewStatus) {
-        "REJECTED"  -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
-        else        -> MaterialTheme.colorScheme.primaryContainer to BrandBlue
+        "REJECTED" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+        else       -> MaterialTheme.colorScheme.primaryContainer to BrandBlue
     }
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
@@ -264,7 +209,7 @@ private fun VideoChunkPlayer(chunk: VideoChunkEntity) {
                 Text(
                     chunkDate,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.Black
                 )
                 UploadStatusBadge(chunk.uploadStatus)
             }
@@ -274,7 +219,7 @@ private fun VideoChunkPlayer(chunk: VideoChunkEntity) {
                 Text(
                     chunk.timeOfDay,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.Black
                 )
             }
 
@@ -348,7 +293,7 @@ private fun VideoChunkPlayer(chunk: VideoChunkEntity) {
                     Text(
                         "Video file not on device",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                        color = Color.Black.copy(alpha = 0.4f)
                     )
                 }
             }
@@ -368,7 +313,7 @@ private fun UploadStatusBadge(status: String) {
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
             color = textColor,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
