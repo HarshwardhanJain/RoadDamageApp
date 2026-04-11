@@ -3,7 +3,7 @@ package com.example.roaddamageapp.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.example.roaddamageapp.data.local.dao.CourseDao
+import com.example.roaddamageapp.data.local.dao.SurveyDao
 import com.example.roaddamageapp.data.local.dao.UploadQueueDao
 import com.example.roaddamageapp.data.local.dao.VideoChunkDao
 import com.example.roaddamageapp.data.model.SurveyCreateRequest
@@ -19,7 +19,7 @@ class ChunkUploadWorker(
     params: WorkerParameters,
     private val apiService: ApiService,
     private val videoChunkDao: VideoChunkDao,
-    private val courseDao: CourseDao,
+    private val courseDao: SurveyDao,
     private val uploadQueueDao: UploadQueueDao
 ) : CoroutineWorker(context, params) {
 

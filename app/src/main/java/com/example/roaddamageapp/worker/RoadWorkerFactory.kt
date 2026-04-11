@@ -5,7 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.example.roaddamageapp.data.local.dao.ComplaintDao
-import com.example.roaddamageapp.data.local.dao.CourseDao
+import com.example.roaddamageapp.data.local.dao.SurveyDao
 import com.example.roaddamageapp.data.local.dao.UploadQueueDao
 import com.example.roaddamageapp.data.local.dao.VideoChunkDao
 import com.example.roaddamageapp.data.remote.ApiService
@@ -22,7 +22,7 @@ class RoadWorkerFactory @Inject constructor(
     private val apiService: ApiService,
     private val complaintDao: ComplaintDao,
     private val videoChunkDao: VideoChunkDao,
-    private val courseDao: CourseDao,
+    private val courseDao: SurveyDao,
     private val uploadQueueDao: UploadQueueDao
 ) : WorkerFactory() {
 

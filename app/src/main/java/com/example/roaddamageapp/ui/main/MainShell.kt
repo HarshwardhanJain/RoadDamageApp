@@ -74,18 +74,17 @@ import androidx.navigation.navArgument
 import com.example.roaddamageapp.ui.admin.AdminDashboardScreen
 import com.example.roaddamageapp.ui.admin.AdminSubmissionsScreen
 import com.example.roaddamageapp.ui.admin.AdminUsersScreen
-import com.example.roaddamageapp.ui.alerts.AlertsScreen
-import com.example.roaddamageapp.ui.complaint.ComplaintDetailScreen
-import com.example.roaddamageapp.ui.complaint.MyComplaintsScreen
-import com.example.roaddamageapp.ui.complaint.ReportDamageScreen
-import com.example.roaddamageapp.ui.course.CreateCourseScreen
-import com.example.roaddamageapp.ui.course.SurveyDetailScreen
-import com.example.roaddamageapp.ui.home.HomeScreen
-import com.example.roaddamageapp.ui.home.HomeViewModel
-import com.example.roaddamageapp.ui.map.AdminMapScreen
-import com.example.roaddamageapp.ui.map.DamageMapScreen
-import com.example.roaddamageapp.ui.profile.ProfileScreen
-import com.example.roaddamageapp.ui.recording.RecordingScreen
+import com.example.roaddamageapp.ui.citizen.alerts.AlertsScreen
+import com.example.roaddamageapp.ui.citizen.complaint.ComplaintDetailScreen
+import com.example.roaddamageapp.ui.citizen.complaint.ComplaintListScreen
+import com.example.roaddamageapp.ui.citizen.complaint.CreateComplaintScreen
+import com.example.roaddamageapp.ui.citizen.survey.CreateSurveyScreen
+import com.example.roaddamageapp.ui.citizen.survey.SurveyDetailScreen
+import com.example.roaddamageapp.ui.citizen.home.HomeViewModel
+import com.example.roaddamageapp.ui.admin.AdminMapScreen
+import com.example.roaddamageapp.ui.citizen.map.CitizenMapScreen
+import com.example.roaddamageapp.ui.shared.profile.ProfileScreen
+import com.example.roaddamageapp.ui.citizen.recording.RecordingScreen
 import com.example.roaddamageapp.ui.theme.BrandBlue
 import com.example.roaddamageapp.util.UserSession
 
@@ -341,7 +340,7 @@ private fun CitizenShell(
                 )
         ) {
             composable("home") {
-                DamageMapScreen(
+                CitizenMapScreen(
                     onBack = null,
                     focusPoint = pendingMapFocus,
                     onFocusConsumed = { pendingMapFocus = null },
@@ -350,7 +349,7 @@ private fun CitizenShell(
                 )
             }
             composable("complaints") {
-                MyComplaintsScreen(
+                ComplaintListScreen(
                     onNewComplaint = { innerNav.navigate("report") },
                     onBack = null,
                     onViewOnMap = { lat, lng ->
@@ -374,7 +373,7 @@ private fun CitizenShell(
                 )
             }
             composable("report") {
-                ReportDamageScreen(
+                CreateComplaintScreen(
                     onBack = { innerNav.popBackStack() },
                     onSubmitSuccess = {
                         innerNav.navigate("complaints") {
@@ -410,7 +409,7 @@ private fun CitizenShell(
                 ProfileScreen(userSession = userSession, onLogout = onLogout)
             }
             composable("surveys") {
-                MyComplaintsScreen(
+                ComplaintListScreen(
                     onNewComplaint = { innerNav.navigate("report") },
                     onBack = null,
                     initialTab = 1,
@@ -433,7 +432,7 @@ private fun CitizenShell(
                 )
             }
             composable("create_course") {
-                CreateCourseScreen(
+                CreateSurveyScreen(
                     onCourseCreated = { courseId ->
                         innerNav.navigate("recording/$courseId") {
                             popUpTo("create_course") { inclusive = true }

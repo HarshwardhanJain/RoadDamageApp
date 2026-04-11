@@ -27,7 +27,7 @@ object DatabaseModule {
             "road_damage.db"
         ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
 
-    @Provides fun provideCourseDao(db: AppDatabase): CourseDao = db.courseDao()
+    @Provides fun provideSurveyDao(db: AppDatabase): SurveyDao = db.surveyDao()
     @Provides fun provideVideoChunkDao(db: AppDatabase): VideoChunkDao = db.videoChunkDao()
     @Provides fun provideGpsPointDao(db: AppDatabase): GpsPointDao = db.gpsPointDao()
     @Provides fun provideDamageDetectionDao(db: AppDatabase): DamageDetectionDao = db.damageDetectionDao()

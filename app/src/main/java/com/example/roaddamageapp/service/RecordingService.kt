@@ -20,10 +20,10 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.example.roaddamageapp.MainActivity
 import com.example.roaddamageapp.RoadDamageApp.Companion.RECORDING_CHANNEL_ID
-import com.example.roaddamageapp.data.local.dao.CourseDao
+import com.example.roaddamageapp.data.local.dao.SurveyDao
 import com.example.roaddamageapp.data.local.dao.UploadQueueDao
 import com.example.roaddamageapp.data.local.dao.VideoChunkDao
-import com.example.roaddamageapp.data.local.entity.CourseEntity
+import com.example.roaddamageapp.data.local.entity.SurveyEntity
 import com.example.roaddamageapp.data.local.entity.VideoChunkEntity
 import com.example.roaddamageapp.worker.UploadScheduler
 import com.example.roaddamageapp.data.location.GpsTrackWriter
@@ -55,7 +55,7 @@ class RecordingService : LifecycleService() {
         private const val NOTIFICATION_ID = 1001
     }
 
-    @Inject lateinit var courseDao: CourseDao
+    @Inject lateinit var courseDao: SurveyDao
     @Inject lateinit var videoChunkDao: VideoChunkDao
     @Inject lateinit var uploadQueueDao: UploadQueueDao
     @Inject lateinit var locationTracker: LocationTracker
@@ -171,7 +171,7 @@ class RecordingService : LifecycleService() {
         if (courseId > 0L) return
         val label = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         courseId = courseDao.insert(
-            CourseEntity(name = "Quick Survey $label", createdByUserId = "local")
+            SurveyEntity(name = "Quick Survey $label", createdByUserId = "local")
         )
     }
 

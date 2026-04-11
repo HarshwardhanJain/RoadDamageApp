@@ -13,7 +13,7 @@ import androidx.room.PrimaryKey
     tableName = "video_chunks",
     foreignKeys = [
         ForeignKey(
-            entity = CourseEntity::class,
+            entity = SurveyEntity::class,
             parentColumns = ["id"],
             childColumns = ["courseId"],
             onDelete = ForeignKey.CASCADE

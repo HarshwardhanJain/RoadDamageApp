@@ -27,7 +27,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 
 @Database(
     entities = [
-        CourseEntity::class,
+        SurveyEntity::class,
         VideoChunkEntity::class,
         GpsPointEntity::class,
         DamageDetectionEntity::class,
@@ -38,7 +38,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun courseDao(): CourseDao
+    abstract fun surveyDao(): SurveyDao
     abstract fun videoChunkDao(): VideoChunkDao
     abstract fun gpsPointDao(): GpsPointDao
     abstract fun damageDetectionDao(): DamageDetectionDao
