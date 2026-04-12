@@ -82,6 +82,7 @@ import com.example.roaddamageapp.ui.citizen.survey.CreateSurveyScreen
 import com.example.roaddamageapp.ui.citizen.survey.SurveyDetailScreen
 import com.example.roaddamageapp.ui.citizen.home.HomeViewModel
 import com.example.roaddamageapp.ui.admin.AdminMapScreen
+import com.example.roaddamageapp.ui.admin.AdminMapViewModel
 import com.example.roaddamageapp.ui.citizen.map.CitizenMapScreen
 import com.example.roaddamageapp.ui.shared.profile.ProfileScreen
 import com.example.roaddamageapp.ui.citizen.recording.RecordingScreen
@@ -759,6 +760,10 @@ private fun StaffShell(
     onLogout: () -> Unit,
     userSession: UserSession
 ) {
+    // Instantiate here so loadMapData() fires as soon as the admin shell loads,
+    // not lazily when the user first taps the map tab.
+    val mapViewModel: AdminMapViewModel = hiltViewModel()
+
     val innerNav = rememberNavController()
     val backStackEntry by innerNav.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "home"
@@ -791,7 +796,8 @@ private fun StaffShell(
                     focusPoint        = pendingAdminMapFocus,
                     onFocusConsumed   = { pendingAdminMapFocus = null },
                     focusSurveyId     = pendingAdminSurveyTrackId,
-                    onSurveyConsumed  = { pendingAdminSurveyTrackId = null }
+                    onSurveyConsumed  = { pendingAdminSurveyTrackId = null },
+                    viewModel         = mapViewModel
                 )
             }
             composable("submissions") {
