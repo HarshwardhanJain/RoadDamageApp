@@ -272,10 +272,7 @@ private fun AdminSubmissionCard(
             ) {
                 // Type icon badge
                 Surface(
-                    color = if (item.type == SubmissionType.COMPLAINT)
-                        MaterialTheme.colorScheme.primaryContainer
-                    else
-                        MaterialTheme.colorScheme.tertiaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     shape = MaterialTheme.shapes.small
                 ) {
                     Icon(
@@ -285,8 +282,7 @@ private fun AdminSubmissionCard(
                         ),
                         contentDescription = null,
                         modifier           = Modifier.padding(6.dp).size(16.dp),
-                        tint               = if (item.type == SubmissionType.COMPLAINT)
-                            BrandBlue else MaterialTheme.colorScheme.tertiary
+                        tint               = BrandBlue
                     )
                 }
 
@@ -391,16 +387,10 @@ private fun AdminSubmissionCard(
 
 @Composable
 private fun SubmissionStatusChip(status: String, type: SubmissionType) {
-    val containerColor = when {
-        status == "REJECTED" -> MaterialTheme.colorScheme.errorContainer
-        type == SubmissionType.COMPLAINT -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.tertiaryContainer
-    }
-    val textColor = when {
-        status == "REJECTED" -> MaterialTheme.colorScheme.error
-        type == SubmissionType.COMPLAINT -> BrandBlue
-        else -> MaterialTheme.colorScheme.tertiary
-    }
+    val containerColor = if (status == "REJECTED") MaterialTheme.colorScheme.errorContainer
+                         else MaterialTheme.colorScheme.primaryContainer
+    val textColor      = if (status == "REJECTED") MaterialTheme.colorScheme.error
+                         else BrandBlue
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             status.replace("_", " "),

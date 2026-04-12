@@ -42,6 +42,7 @@ fun AdminComplaintDetailSheet(
     viewModel: AdminViewModel = hiltViewModel()
 ) {
     val detailState by viewModel.complaintDetailState.collectAsStateWithLifecycle()
+    val reRunState  by viewModel.reRunState.collectAsStateWithLifecycle()
     val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showFullscreenImg        by remember { mutableStateOf(false) }
     var showFullscreenAnnotated  by remember { mutableStateOf(false) }
@@ -51,7 +52,10 @@ fun AdminComplaintDetailSheet(
     }
 
     DisposableEffect(Unit) {
-        onDispose { viewModel.clearComplaintDetail() }
+        onDispose {
+            viewModel.clearComplaintDetail()
+            viewModel.clearReRunState()
+        }
     }
 
     val photoUrl = item.mediaUrl
@@ -188,7 +192,10 @@ fun AdminComplaintDetailSheet(
                     }
                     LabelValueRow("Damage Found", "Yes")
                     LabelValueRow("Type", detection.bestDamageType ?: "Unknown")
-                    LabelValueRow("Severity", detection.severity ?: "Unknown")
+                    LabelValueRow(
+                        "Severity",
+                        detection.proximitySeverity ?: detection.severity ?: "Unknown"
+                    )
                     LabelValueRow(
                         "Confidence",
                         "%.0f%%".format((detection.bestConfidence ?: 0f) * 100)
@@ -219,6 +226,43 @@ fun AdminComplaintDetailSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // Re-run detection — only when there's a photo and not currently processing
+            if (item.hasPhoto && item.status != "IN_REVIEW") {
+                HorizontalDivider()
+                when {
+                    reRunState.success -> Text(
+                        "Detection re-queued. Results will update shortly.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    reRunState.error != null -> Text(
+                        "Failed: ${reRunState.error}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    else -> Button(
+                        onClick  = { viewModel.reRunComplaintDetection(item.id) },
+                        enabled  = !reRunState.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape    = RoundedCornerShape(8.dp),
+                        colors   = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor   = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    ) {
+                        if (reRunState.loading) {
+                            CircularProgressIndicator(
+                                modifier    = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color       = MaterialTheme.colorScheme.primaryContainer
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text("Re-run Detection", fontWeight = FontWeight.Medium)
+                    }
+                }
             }
 
         }

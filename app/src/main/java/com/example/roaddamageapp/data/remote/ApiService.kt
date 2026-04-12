@@ -146,6 +146,10 @@ interface ApiService {
     @POST("admin/surveys/{id}/run-detection")
     suspend fun adminRunSurveyDetection(@Path("id") id: String): GenericMessageResponse
 
+    /** Re-trigger AI detection on a complaint whose photo is already on the server. */
+    @POST("admin/complaints/{id}/run-detection")
+    suspend fun adminRunComplaintDetection(@Path("id") id: String): GenericMessageResponse
+
     @PATCH("admin/surveys/{id}/status")
     suspend fun adminUpdateSurveyStatus(
         @Path("id") id: String,

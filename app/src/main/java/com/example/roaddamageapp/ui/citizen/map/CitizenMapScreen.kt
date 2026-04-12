@@ -48,7 +48,7 @@ import java.io.File
 
 // ── Colors ────────────────────────────────────────────────────────────────────
 
-private val COMPLAINT_COLOR     = 0xFFFF6F00.toInt()  // orange
+private val COMPLAINT_COLOR     = 0xFF00838F.toInt()  // teal — distinct from damage severity colors
 private val SURVEY_TRACK_COLOR  = 0xFF43A047.toInt()  // green
 private val USER_LOCATION_COLOR = 0xFF2196F3.toInt()  // blue
 
@@ -325,7 +325,7 @@ private fun LegendRow(indicator: @Composable () -> Unit, label: String) {
 private fun ComplaintDot() {
     Box(modifier = Modifier
         .size(12.dp)
-        .background(Color(0xFFFF6F00), CircleShape))
+        .background(Color(0xFF00838F), CircleShape))
 }
 
 @Composable

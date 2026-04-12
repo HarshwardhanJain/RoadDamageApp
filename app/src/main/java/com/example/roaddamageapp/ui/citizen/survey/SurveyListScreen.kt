@@ -106,7 +106,7 @@ private fun SurveyCard(course: SurveyEntity, uploadStatus: String?, onClick: () 
                 // Both chips side by side
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (uploadStatus != null) SurveyChip(if (uploadStatus == "UPLOADED") "Uploaded" else "Uploading…")
-                    SurveyChip(reviewLabel.replace("_", " "), isRejected = course.reviewStatus == "REJECTED")
+                    SurveyChip(surveyStatusLabel(reviewLabel), isRejected = course.reviewStatus == "REJECTED")
                 }
             }
             if (course.description.isNotBlank()) {
@@ -121,6 +121,14 @@ private fun SurveyCard(course: SurveyEntity, uploadStatus: String?, onClick: () 
             Text(dateStr, style = MaterialTheme.typography.labelSmall, color = Color.Black)
         }
     }
+}
+
+private fun surveyStatusLabel(status: String) = when (status) {
+    "OPEN"      -> "Open"
+    "IN_REVIEW" -> "In Review"
+    "APPROVED"  -> "AI: Approved"
+    "REJECTED"  -> "AI: Rejected"
+    else        -> status.replace("_", " ")
 }
 
 @Composable

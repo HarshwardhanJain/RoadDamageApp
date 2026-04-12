@@ -211,7 +211,19 @@ class AdminViewModel @Inject constructor(
             runCatching { apiService.adminRunSurveyDetection(surveyId) }
                 .onSuccess {
                     _reRunState.update { it.copy(loading = false, success = true) }
-                    loadSubmissions()  // refresh list so card shows IN_REVIEW immediately
+                    loadSubmissions()
+                }
+                .onFailure { e -> _reRunState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun reRunComplaintDetection(complaintId: String) {
+        viewModelScope.launch {
+            _reRunState.update { it.copy(loading = true, error = null, success = false) }
+            runCatching { apiService.adminRunComplaintDetection(complaintId) }
+                .onSuccess {
+                    _reRunState.update { it.copy(loading = false, success = true) }
+                    loadSubmissions()
                 }
                 .onFailure { e -> _reRunState.update { it.copy(loading = false, error = e.message) } }
         }

@@ -580,14 +580,14 @@ private fun SurveyCard(
             ) {
                 // Type icon badge
                 Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     shape = MaterialTheme.shapes.small
                 ) {
                     Icon(
                         painter            = painterResource(id = R.drawable.video),
                         contentDescription = null,
                         modifier           = Modifier.padding(6.dp).size(16.dp),
-                        tint               = MaterialTheme.colorScheme.tertiary
+                        tint               = BrandBlue
                     )
                 }
 

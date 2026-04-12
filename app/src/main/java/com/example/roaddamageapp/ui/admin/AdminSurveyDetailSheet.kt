@@ -33,6 +33,7 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
+import com.example.roaddamageapp.ui.theme.BrandBlue
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -124,9 +125,10 @@ fun AdminSurveyDetailSheet(
                 Button(
                     onClick  = { showVideosSheet = true },
                     modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor   = MaterialTheme.colorScheme.onSecondaryContainer
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor   = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
                     Icon(painter = painterResource(id = R.drawable.video), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -148,9 +150,10 @@ fun AdminSurveyDetailSheet(
                 Button(
                     onClick  = { showAnalyzedVideosSheet = true },
                     modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor   = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
                     Icon(painter = painterResource(id = R.drawable.video), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -176,6 +179,7 @@ fun AdminSurveyDetailSheet(
                         breakdown.forEach { dmg ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
@@ -183,16 +187,23 @@ fun AdminSurveyDetailSheet(
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    "×${dmg.count}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    "%.0f%%".format(dmg.avgConfidence * 100),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (dmg.proximitySeverity != null) {
+                                        SeverityChip(dmg.proximitySeverity)
+                                    }
+                                    Text(
+                                        "×${dmg.count}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "%.0f%%".format(dmg.avgConfidence * 100),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                     }
@@ -241,16 +252,17 @@ fun AdminSurveyDetailSheet(
                         onClick  = { viewModel.reRunSurveyDetection(item.id) },
                         enabled  = !reRunState.loading,
                         modifier = Modifier.fillMaxWidth(),
+                        shape    = RoundedCornerShape(8.dp),
                         colors   = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor   = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     ) {
                         if (reRunState.loading) {
                             CircularProgressIndicator(
                                 modifier    = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
-                                color       = MaterialTheme.colorScheme.onTertiaryContainer
+                                color       = MaterialTheme.colorScheme.primaryContainer
                             )
                             Spacer(Modifier.width(8.dp))
                         }
@@ -473,15 +485,34 @@ private fun RemoteVideoChunkPlayer(index: Int, url: String) {
 }
 
 @Composable
+private fun SeverityChip(severity: String) {
+    val (bg, fg) = when (severity) {
+        "CRITICAL" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+        "HIGH"     -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
+        "MEDIUM"   -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        else       -> MaterialTheme.colorScheme.primaryContainer to BrandBlue
+    }
+    Surface(color = bg, shape = MaterialTheme.shapes.extraSmall) {
+        Text(
+            severity,
+            modifier   = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = fg,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
 private fun SurveyStatusBadge(status: String) {
     val containerColor = if (status == "REJECTED")
         MaterialTheme.colorScheme.errorContainer
     else
-        MaterialTheme.colorScheme.tertiaryContainer
+        MaterialTheme.colorScheme.primaryContainer
     val textColor = if (status == "REJECTED")
         MaterialTheme.colorScheme.error
     else
-        MaterialTheme.colorScheme.tertiary
+        BrandBlue
     Surface(color = containerColor, shape = MaterialTheme.shapes.small) {
         Text(
             status.replace("_", " "),

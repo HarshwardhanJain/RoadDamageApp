@@ -5,7 +5,8 @@ import com.google.gson.annotations.SerializedName
 data class DamageTypeBreakdown(
     @SerializedName("damage_type") val damageType: String,
     val count: Int,
-    @SerializedName("avg_confidence") val avgConfidence: Float
+    @SerializedName("avg_confidence") val avgConfidence: Float,
+    @SerializedName("proximity_severity") val proximitySeverity: String? = null
 )
 
 data class DetectionResultResponse(
@@ -17,6 +18,7 @@ data class DetectionResultResponse(
     @SerializedName("best_confidence") val bestConfidence: Float? = null,
     @SerializedName("best_damage_type") val bestDamageType: String? = null,
     val severity: String? = null,
+    @SerializedName("proximity_severity") val proximitySeverity: String? = null,
     val bbox: List<Float>? = null,
     @SerializedName("annotated_image_url") val annotatedImageUrl: String? = null,
     @SerializedName("frames_processed") val framesProcessed: Int? = null,

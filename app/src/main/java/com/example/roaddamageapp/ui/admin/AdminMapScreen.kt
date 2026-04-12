@@ -38,7 +38,7 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.ScaleBarOverlay
 import java.io.File
 
-private val COMPLAINT_COLOR     = 0xFFFF6F00.toInt()
+private val COMPLAINT_COLOR     = 0xFF00838F.toInt()  // teal — distinct from damage severity colors
 private val SURVEY_TRACK_COLOR  = 0xFF43A047.toInt()
 private val USER_LOCATION_COLOR = 0xFF2196F3.toInt()
 
@@ -322,7 +322,7 @@ private fun AdminMapLegend(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             AdminLegendRow(
-                indicator = { Box(modifier = Modifier.size(12.dp).background(Color(0xFFFF6F00), CircleShape)) },
+                indicator = { Box(modifier = Modifier.size(12.dp).background(Color(0xFF00838F), CircleShape)) },
                 label = "Complaint"
             )
             AdminLegendRow(
