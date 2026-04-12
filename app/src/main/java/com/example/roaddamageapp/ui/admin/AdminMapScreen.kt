@@ -25,6 +25,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roaddamageapp.data.model.AdminComplaintResponse
+import com.example.roaddamageapp.data.model.AdminDetectionItem
 import com.example.roaddamageapp.data.model.AdminGpsTrackResponse
 import com.example.roaddamageapp.ui.components.CenteredInfoWindow
 import com.example.roaddamageapp.ui.components.FullScreenLoading
@@ -40,6 +41,14 @@ import java.io.File
 private val COMPLAINT_COLOR     = 0xFFFF6F00.toInt()
 private val SURVEY_TRACK_COLOR  = 0xFF43A047.toInt()
 private val USER_LOCATION_COLOR = 0xFF2196F3.toInt()
+
+private fun severityColor(severity: String): Int = when (severity.uppercase()) {
+    "LOW"      -> 0xFFFFEB3B.toInt()
+    "MEDIUM"   -> 0xFFFF9800.toInt()
+    "HIGH"     -> 0xFFF44336.toInt()
+    "CRITICAL" -> 0xFF9C27B0.toInt()
+    else       -> 0xFFFF9800.toInt()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,6 +157,7 @@ fun AdminMapScreen(
                     defaultCenter = defaultCenter,
                     complaints    = state.complaints,
                     surveyTracks  = state.surveyTracks,
+                    detections    = state.detections,
                     userLocation  = userLocation,
                     onMapReady    = { mapViewRef = it }
                 )
@@ -204,6 +214,7 @@ private fun AdminOsmMap(
     defaultCenter: Pair<Double, Double>,
     complaints: List<AdminComplaintResponse>,
     surveyTracks: List<AdminGpsTrackResponse>,
+    detections: List<AdminDetectionItem>,
     userLocation: Pair<Double, Double>?,
     onMapReady: (MapView) -> Unit
 ) {
@@ -252,6 +263,21 @@ private fun AdminOsmMap(
                 }
             }
 
+            // Damage detection markers — severity-colored dots on the survey track
+            detections
+                .filter { it.latitude != 0.0 || it.longitude != 0.0 }
+                .forEach { d ->
+                    val marker = Marker(mapView).apply {
+                        position   = GeoPoint(d.latitude, d.longitude)
+                        title      = d.damageType
+                        snippet    = "${d.severity} · ${d.eventCount} reports · ${"%.0f".format(d.confidence * 100)}%"
+                        infoWindow = CenteredInfoWindow(mapView)
+                        icon       = adminCircleDrawable(context, severityColor(d.severity), 12)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    }
+                    mapView.overlays.add(marker)
+                }
+
             // Complaint markers — orange dots
             complaints
                 .filter { it.latitude != 0.0 || it.longitude != 0.0 }
@@ -296,9 +322,7 @@ private fun AdminMapLegend(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             AdminLegendRow(
-                indicator = {
-                    Box(modifier = Modifier.size(12.dp).background(Color(0xFFFF6F00), CircleShape))
-                },
+                indicator = { Box(modifier = Modifier.size(12.dp).background(Color(0xFFFF6F00), CircleShape)) },
                 label = "Complaint"
             )
             AdminLegendRow(
@@ -312,10 +336,24 @@ private fun AdminMapLegend(modifier: Modifier = Modifier) {
                 label = "Survey Track"
             )
             AdminLegendRow(
-                indicator = {
-                    Box(modifier = Modifier.size(12.dp).background(Color(0xFF2196F3), CircleShape))
-                },
+                indicator = { Box(modifier = Modifier.size(12.dp).background(Color(0xFF2196F3), CircleShape)) },
                 label = "Your Location"
+            )
+            AdminLegendRow(
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFFFEB3B), CircleShape)) },
+                label = "Damage: Low (1)"
+            )
+            AdminLegendRow(
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFFF9800), CircleShape)) },
+                label = "Damage: Medium (2–3)"
+            )
+            AdminLegendRow(
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFF44336), CircleShape)) },
+                label = "Damage: High (4–6)"
+            )
+            AdminLegendRow(
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFF9C27B0), CircleShape)) },
+                label = "Damage: Critical (7+)"
             )
         }
     }

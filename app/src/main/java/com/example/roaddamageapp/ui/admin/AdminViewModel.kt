@@ -194,6 +194,31 @@ class AdminViewModel @Inject constructor(
 
     fun clearSurveyAnalyzedVideos() = _surveyAnalyzedVideosState.update { SurveyVideosState() }
 
+    // ── Re-run detection ──────────────────────────────────────────────────────
+
+    data class ReRunState(
+        val loading: Boolean = false,
+        val success: Boolean = false,
+        val error: String? = null
+    )
+
+    private val _reRunState = MutableStateFlow(ReRunState())
+    val reRunState: StateFlow<ReRunState> = _reRunState.asStateFlow()
+
+    fun reRunSurveyDetection(surveyId: String) {
+        viewModelScope.launch {
+            _reRunState.update { it.copy(loading = true, error = null, success = false) }
+            runCatching { apiService.adminRunSurveyDetection(surveyId) }
+                .onSuccess {
+                    _reRunState.update { it.copy(loading = false, success = true) }
+                    loadSubmissions()  // refresh list so card shows IN_REVIEW immediately
+                }
+                .onFailure { e -> _reRunState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun clearReRunState() = _reRunState.update { ReRunState() }
+
     // ── Complaint detail (for photo loading in detail sheet) ──────────────────
 
     data class ComplaintDetailState(

@@ -1,6 +1,7 @@
 package com.example.roaddamageapp.data.remote
 
 import com.example.roaddamageapp.data.model.AdminComplaintResponse
+import com.example.roaddamageapp.data.model.AdminDetectionsResponse
 import com.example.roaddamageapp.data.model.AdminGpsTrackResponse
 import com.example.roaddamageapp.data.model.AdminSurveyResponse
 import com.example.roaddamageapp.data.model.ComplaintDetailResponse
@@ -12,6 +13,7 @@ import com.example.roaddamageapp.data.model.ComplaintUploadResponse
 import com.example.roaddamageapp.data.model.SurveyCreateRequest
 import com.example.roaddamageapp.data.model.SurveyCreateResponse
 import com.example.roaddamageapp.data.model.SurveyDetailResponse
+import com.example.roaddamageapp.data.model.SurveyDetectionsResponse
 import com.example.roaddamageapp.data.model.GenericMessageResponse
 import com.example.roaddamageapp.data.model.LoginRequest
 import com.example.roaddamageapp.data.model.LoginResponse
@@ -82,6 +84,10 @@ interface ApiService {
     @GET("surveys/{surveyId}/analyzed-video-urls")
     suspend fun getSurveyAnalyzedVideoUrls(@Path("surveyId") surveyId: String): SurveyVideoUrlsResponse
 
+    /** Get GPS-tagged damage detections for an approved survey. */
+    @GET("surveys/{surveyId}/detections")
+    suspend fun getSurveyDetections(@Path("surveyId") surveyId: String): SurveyDetectionsResponse
+
     @POST("account/delete-request")
     suspend fun requestAccountDeletion(@Body req: AccountDeletionRequestBody): GenericMessageResponse
 
@@ -131,6 +137,14 @@ interface ApiService {
 
     @GET("admin/surveys/{id}/gps-track")
     suspend fun adminGetSurveyGpsTrack(@Path("id") id: String): AdminGpsTrackResponse
+
+    /** All GPS-tagged detections from every survey with proximity-based severity. */
+    @GET("admin/detections")
+    suspend fun adminGetAllDetections(): AdminDetectionsResponse
+
+    /** Re-trigger AI detection on a survey whose videos are already on the server. */
+    @POST("admin/surveys/{id}/run-detection")
+    suspend fun adminRunSurveyDetection(@Path("id") id: String): GenericMessageResponse
 
     @PATCH("admin/surveys/{id}/status")
     suspend fun adminUpdateSurveyStatus(

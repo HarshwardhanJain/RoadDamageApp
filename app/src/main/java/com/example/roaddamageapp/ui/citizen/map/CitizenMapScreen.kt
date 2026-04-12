@@ -48,9 +48,10 @@ import java.io.File
 
 // ── Colors ────────────────────────────────────────────────────────────────────
 
-private val COMPLAINT_COLOR    = 0xFFFF6F00.toInt()  // orange
-private val SURVEY_TRACK_COLOR = 0xFF43A047.toInt()  // green
-private val USER_LOCATION_COLOR= 0xFF2196F3.toInt()  // blue
+private val COMPLAINT_COLOR     = 0xFFFF6F00.toInt()  // orange
+private val SURVEY_TRACK_COLOR  = 0xFF43A047.toInt()  // green
+private val USER_LOCATION_COLOR = 0xFF2196F3.toInt()  // blue
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -264,7 +265,7 @@ private fun OsmDroidMap(
                 }
             }
 
-            // Complaint markers — blue dots
+            // Complaint markers — orange dots
             complaints
                 .filter { it.latitude != 0.0 || it.longitude != 0.0 }
                 .forEach { c ->
@@ -304,18 +305,9 @@ private fun MapLegend(modifier: Modifier = Modifier) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LegendRow(
-                indicator = { ComplaintDot() },
-                label     = "Complaint"
-            )
-            LegendRow(
-                indicator = { SurveyLine() },
-                label     = "Survey Track"
-            )
-            LegendRow(
-                indicator = { UserDot() },
-                label     = "Your Location"
-            )
+            LegendRow(indicator = { ComplaintDot() }, label = "Complaint")
+            LegendRow(indicator = { SurveyLine() },  label = "Survey Track")
+            LegendRow(indicator = { UserDot() },     label = "Your Location")
         }
     }
 }
@@ -355,6 +347,7 @@ private fun UserDot() {
         .size(12.dp)
         .background(Color(0xFF2196F3), CircleShape))
 }
+
 
 private fun circleDrawable(context: android.content.Context, color: Int, sizeDp: Int): BitmapDrawable {
     val density = context.resources.displayMetrics.density

@@ -44,9 +44,12 @@ fun AdminSurveyDetailSheet(
     onDismiss: () -> Unit,
     viewModel: AdminViewModel = hiltViewModel()
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val reRunState by viewModel.reRunState.collectAsStateWithLifecycle()
     var showVideosSheet         by remember { mutableStateOf(false) }
     var showAnalyzedVideosSheet by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) { onDispose { viewModel.clearReRunState() } }
 
     if (showVideosSheet) {
         SurveyVideosSheet(
@@ -218,6 +221,42 @@ fun AdminSurveyDetailSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // Re-run detection — available for any survey with video
+            if (item.hasVideo && item.status != "IN_REVIEW") {
+                HorizontalDivider()
+                when {
+                    reRunState.success -> Text(
+                        "Detection re-queued. Refresh the map once status returns to APPROVED.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    reRunState.error != null -> Text(
+                        "Failed: ${reRunState.error}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    else -> Button(
+                        onClick  = { viewModel.reRunSurveyDetection(item.id) },
+                        enabled  = !reRunState.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors   = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    ) {
+                        if (reRunState.loading) {
+                            CircularProgressIndicator(
+                                modifier    = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color       = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text("Re-run Detection", fontWeight = FontWeight.Medium)
+                    }
+                }
             }
 
         }

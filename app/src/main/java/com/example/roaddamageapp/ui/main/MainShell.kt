@@ -388,7 +388,13 @@ private fun CitizenShell(
             ) { back ->
                 ComplaintDetailScreen(
                     complaintId          = back.arguments!!.getLong("complaintId"),
-                    onBack               = { innerNav.popBackStack() },
+                    onBack               = {
+                        innerNav.navigate("complaints") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onHasChanges         = { hasUnsavedChanges = it },
                     onRegisterSaveAction = { saveActionRef.value = it }
                 )
@@ -399,7 +405,13 @@ private fun CitizenShell(
             ) { back ->
                 SurveyDetailScreen(
                     courseId = back.arguments!!.getLong("courseId"),
-                    onBack   = { innerNav.popBackStack() }
+                    onBack   = {
+                        innerNav.navigate("surveys") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 )
             }
             composable("alerts") {

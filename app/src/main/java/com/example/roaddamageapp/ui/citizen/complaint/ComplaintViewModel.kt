@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import retrofit2.HttpException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -152,11 +153,21 @@ class ComplaintViewModel @Inject constructor(
 
     fun deleteComplaint(complaint: ComplaintEntity) {
         viewModelScope.launch {
+            val serverId = complaint.serverComplaintId
+            if (serverId != null) {
+                val result = runCatching { apiService.deleteComplaint(serverId) }
+                if (result.isFailure) {
+                    val e = result.exceptionOrNull()
+                    // 404 = already gone from server — safe to clean up locally
+                    val alreadyGone = e is HttpException && e.code() == 404
+                    if (!alreadyGone) {
+                        _uiState.update { it.copy(error = "Could not delete: ${e?.message}") }
+                        return@launch
+                    }
+                }
+            }
             complaint.localMediaPath?.let { java.io.File(it).delete() }
             complaintDao.delete(complaint)
-            complaint.serverComplaintId?.let { serverId ->
-                runCatching { apiService.deleteComplaint(serverId) }
-            }
         }
     }
 

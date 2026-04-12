@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 import java.util.UUID
 import javax.inject.Inject
 
@@ -108,6 +109,24 @@ class SurveyViewModel @Inject constructor(
     fun clearError() = _createState.update { it.copy(error = null) }
     fun onNavigated() = _createState.update { it.copy(savedCourseId = null) }
 
+    // ── Delete error ────────────────────────────────────────────────────────
+    private val _deleteError = MutableStateFlow<String?>(null)
+    val deleteError: StateFlow<String?> = _deleteError.asStateFlow()
+    fun clearDeleteError() = _deleteError.update { null }
+
+    /** Call server DELETE first; only remove locally if server confirms (or 404). */
+    private suspend fun serverDeleteSurvey(course: SurveyEntity): Boolean {
+        val serverId = course.serverSurveyId ?: return true  // never uploaded — safe to remove locally
+        val result = runCatching { apiService.deleteSurvey(serverId) }
+        if (result.isFailure) {
+            val e = result.exceptionOrNull()
+            if (e is HttpException && e.code() == 404) return true  // already gone
+            _deleteError.update { "Could not delete \"${course.name}\": ${e?.message}" }
+            return false
+        }
+        return true
+    }
+
     // ── Selection / Delete ──────────────────────────────────────────────────
 
     private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -123,11 +142,9 @@ class SurveyViewModel @Inject constructor(
 
     fun deleteSurvey(course: SurveyEntity) {
         viewModelScope.launch {
+            if (!serverDeleteSurvey(course)) return@launch
             cancelAndCleanCourse(course.id)
             courseDao.delete(course)
-            course.serverSurveyId?.let { serverId ->
-                runCatching { apiService.deleteSurvey(serverId) }
-            }
         }
     }
 
@@ -165,7 +182,7 @@ class SurveyViewModel @Inject constructor(
                     runCatching {
                         val remote = apiService.getSurvey(course.serverSurveyId!!)
                         if (remote.status != course.reviewStatus) {
-                            courseDao.updateReviewStatus(course.serverSurveyId, remote.status)
+                            courseDao.updateReviewStatus(course.serverSurveyId!!, remote.status)
                         }
                     }
                 }
@@ -173,6 +190,7 @@ class SurveyViewModel @Inject constructor(
             }
         }
     }
+
 
     fun stopSyncPolling() {
         reviewSyncJob?.cancel()
@@ -228,15 +246,17 @@ class SurveyViewModel @Inject constructor(
     fun deleteSelected() {
         viewModelScope.launch {
             val ids = _selectedIds.value.toList()
-            if (ids.isNotEmpty()) {
-                ids.forEach { courseId ->
-                    val course = courseDao.getById(courseId)
+            if (ids.isEmpty()) return@launch
+            val toDeleteLocally = mutableListOf<Long>()
+            ids.forEach { courseId ->
+                val course = courseDao.getById(courseId) ?: return@forEach
+                if (serverDeleteSurvey(course)) {
                     cancelAndCleanCourse(courseId)
-                    course?.serverSurveyId?.let { runCatching { apiService.deleteSurvey(it) } }
+                    toDeleteLocally.add(courseId)
                 }
-                courseDao.deleteByIds(ids)
-                _selectedIds.update { emptySet() }
             }
+            if (toDeleteLocally.isNotEmpty()) courseDao.deleteByIds(toDeleteLocally)
+            _selectedIds.update { emptySet() }
         }
     }
 }

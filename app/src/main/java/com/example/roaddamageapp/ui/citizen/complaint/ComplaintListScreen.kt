@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
@@ -49,6 +48,8 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,7 +57,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -90,11 +93,30 @@ fun ComplaintListScreen(
     viewModel: ComplaintViewModel = hiltViewModel(),
     courseViewModel: SurveyViewModel = hiltViewModel()
 ) {
-    val complaints    by viewModel.complaints.collectAsStateWithLifecycle()
-    val courses       by courseViewModel.courses.collectAsStateWithLifecycle()
+    val complaints     by viewModel.complaints.collectAsStateWithLifecycle()
+    val courses        by courseViewModel.courses.collectAsStateWithLifecycle()
     val uploadStatuses by courseViewModel.courseUploadStatuses.collectAsStateWithLifecycle()
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableIntStateOf(initialTab) }
+    val uiState        by viewModel.uiState.collectAsStateWithLifecycle()
+    val deleteError    by courseViewModel.deleteError.collectAsStateWithLifecycle()
+    var searchQuery    by remember { mutableStateOf("") }
+    var selectedTab    by remember { mutableIntStateOf(initialTab) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Show delete errors from either ViewModel as a Snackbar
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let { msg ->
+            scope.launch { snackbarHostState.showSnackbar(msg) }
+            viewModel.clearError()
+        }
+    }
+    LaunchedEffect(deleteError) {
+        deleteError?.let { msg ->
+            scope.launch { snackbarHostState.showSnackbar(msg) }
+            courseViewModel.clearDeleteError()
+        }
+    }
 
     // Poll AI review results while the screen is visible; stop when it leaves composition
     LaunchedEffect(Unit) {
@@ -134,7 +156,8 @@ fun ComplaintListScreen(
                     }
                 },
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -207,13 +230,6 @@ fun ComplaintListScreen(
                         cursorColor = BrandBlue
                     )
                 )
-                IconButton(onClick = { /* TODO: filter sheet */ }) {
-                    Icon(
-                        Icons.Default.FilterList,
-                        contentDescription = "Filter",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                }
             }
 
             // Content
