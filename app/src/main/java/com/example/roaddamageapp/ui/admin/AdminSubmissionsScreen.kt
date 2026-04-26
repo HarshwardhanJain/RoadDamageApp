@@ -39,6 +39,8 @@ private val STATUS_FILTERS = listOf("OPEN", "IN_REVIEW", "APPROVED", "REJECTED")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminSubmissionsScreen(
+    initialTypeFilter: String? = null,
+    initialStatusFilter: String? = null,
     onViewOnMap: ((Double, Double) -> Unit)? = null,
     onViewSurveyOnMap: ((String) -> Unit)? = null,
     viewModel: AdminViewModel = hiltViewModel()
@@ -51,10 +53,10 @@ fun AdminSubmissionsScreen(
         onDispose { viewModel.setSubmissionsSearch("") }
     }
 
-    var selectedTab     by remember { mutableIntStateOf(0) }
+    var selectedTab     by remember { mutableIntStateOf(if (initialTypeFilter == "SURVEY") 1 else 0) }
     var searchQuery     by remember { mutableStateOf("") }
-    var complaintStatus by remember { mutableStateOf<String?>(null) }
-    var surveyStatus    by remember { mutableStateOf<String?>(null) }
+    var complaintStatus by remember { mutableStateOf(if (initialTypeFilter != "SURVEY") initialStatusFilter else null) }
+    var surveyStatus    by remember { mutableStateOf(if (initialTypeFilter == "SURVEY") initialStatusFilter else null) }
     var selectedItem    by remember { mutableStateOf<AdminSubmissionItem?>(null) }
 
     LaunchedEffect(selectedTab) { searchQuery = "" }

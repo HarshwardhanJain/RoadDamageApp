@@ -771,6 +771,8 @@ private fun StaffShell(
 
     var pendingAdminMapFocus       by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var pendingAdminSurveyTrackId  by remember { mutableStateOf<String?>(null) }
+    var pendingTypeFilter          by remember { mutableStateOf<String?>(null) }
+    var pendingStatusFilter        by remember { mutableStateOf<String?>(null) }
 
     fun navTo(route: String) {
         innerNav.navigate(route) {
@@ -789,7 +791,18 @@ private fun StaffShell(
                 .padding(bottom = BAR_HEIGHT + BUBBLE_RADIUS)
         ) {
             composable("home") {
-                AdminDashboardScreen(adminName = userSession.userName)
+                AdminDashboardScreen(
+                    adminName = userSession.userName,
+                    onNavigateToSubmissions = { type, status ->
+                        pendingTypeFilter   = type
+                        pendingStatusFilter = status
+                        innerNav.navigate("submissions") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState    = true
+                        }
+                    }
+                )
             }
             composable("map") {
                 AdminMapScreen(
@@ -801,7 +814,11 @@ private fun StaffShell(
                 )
             }
             composable("submissions") {
+                val typeArg   = pendingTypeFilter.also   { pendingTypeFilter   = null }
+                val statusArg = pendingStatusFilter.also { pendingStatusFilter = null }
                 AdminSubmissionsScreen(
+                    initialTypeFilter   = typeArg,
+                    initialStatusFilter = statusArg,
                     onViewOnMap = { lat, lng ->
                         pendingAdminMapFocus = lat to lng
                         innerNav.navigate("map") {
