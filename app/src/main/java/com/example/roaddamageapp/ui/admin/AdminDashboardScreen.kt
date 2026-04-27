@@ -52,6 +52,8 @@ private val damageTypeColors = mapOf(
 fun AdminDashboardScreen(
     adminName: String,
     onNavigateToSubmissions: ((typeFilter: String?, statusFilter: String?) -> Unit)? = null,
+    onNavigateToAnalytics: (() -> Unit)? = null,
+    onNavigateToReports: (() -> Unit)? = null,
     viewModel: AdminViewModel = hiltViewModel()
 ) {
     val submissionsState by viewModel.submissionsState.collectAsStateWithLifecycle()
@@ -332,6 +334,39 @@ fun AdminDashboardScreen(
                         }
                     }
                 }
+            }
+
+            // Quick Actions
+            Text(
+                "Quick Actions",
+                style      = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color      = Color.Black
+            )
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatCard(
+                    label     = "Analytics",
+                    value     = "Trend",
+                    icon      = painterResource(R.drawable.trend_analytics),
+                    iconColor = TealSecondary,
+                    bgColor   = TealContainer,
+                    loading   = false,
+                    onClick   = { onNavigateToAnalytics?.invoke() },
+                    modifier  = Modifier.weight(1f)
+                )
+                StatCard(
+                    label     = "AI Report",
+                    value     = "Export",
+                    icon      = painterResource(R.drawable.export_ai_report),
+                    iconColor = BrandBlue,
+                    bgColor   = BrandBlueLight,
+                    loading   = false,
+                    onClick   = { onNavigateToReports?.invoke() },
+                    modifier  = Modifier.weight(1f)
+                )
             }
 
             // Error

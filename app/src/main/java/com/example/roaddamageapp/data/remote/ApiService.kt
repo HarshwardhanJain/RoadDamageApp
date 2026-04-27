@@ -24,8 +24,14 @@ import com.example.roaddamageapp.data.model.SignupResponse
 import com.example.roaddamageapp.data.model.UpdateComplaintStatusRequest
 import com.example.roaddamageapp.data.model.WarnUserRequest
 import com.example.roaddamageapp.data.model.AccountDeletionRequestBody
+import com.example.roaddamageapp.data.model.AnalyticsTimelinePoint
+import com.example.roaddamageapp.data.model.DamageBreakdownPoint
+import com.example.roaddamageapp.data.model.ExportRequest
+import com.example.roaddamageapp.data.model.ReportRequest
+import com.example.roaddamageapp.data.model.ReportResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -34,6 +40,8 @@ import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface ApiService {
 
@@ -198,4 +206,25 @@ interface ApiService {
         @Part("recorded_at") recordedAt: RequestBody,
         @Part("duration_seconds") durationSeconds: RequestBody
     ): ChunkUploadResponse
+
+    // ── Analytics & Reports ───────────────────────────────────────────────────
+
+    @GET("admin/analytics/timeline")
+    suspend fun adminGetAnalyticsTimeline(
+        @Query("from_ms") fromMs: Long,
+        @Query("to_ms") toMs: Long
+    ): List<AnalyticsTimelinePoint>
+
+    @GET("admin/analytics/damage-breakdown")
+    suspend fun adminGetDamageBreakdown(
+        @Query("from_ms") fromMs: Long,
+        @Query("to_ms") toMs: Long
+    ): List<DamageBreakdownPoint>
+
+    @POST("admin/reports/generate")
+    suspend fun adminGenerateReport(@Body req: ReportRequest): ReportResponse
+
+    @Streaming
+    @POST("admin/reports/export")
+    suspend fun adminExportReport(@Body req: ExportRequest): ResponseBody
 }

@@ -1,12 +1,15 @@
 package com.example.roaddamageapp.ui.main
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -36,6 +39,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import android.content.Intent
@@ -88,6 +92,9 @@ import com.example.roaddamageapp.ui.shared.profile.ProfileScreen
 import com.example.roaddamageapp.ui.citizen.recording.RecordingScreen
 import com.example.roaddamageapp.ui.theme.BrandBlue
 import com.example.roaddamageapp.util.UserSession
+import com.example.roaddamageapp.ui.admin.AdminAnalyticsScreen
+import com.example.roaddamageapp.ui.admin.AdminReportScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val BUBBLE_RADIUS = 24.dp
 private val BAR_HEIGHT = 64.dp
@@ -136,11 +143,13 @@ private val CITIZEN_ROUTE_TO_SLOT = mapOf(
 @Composable
 fun MainShell(
     onLogout: () -> Unit,
-    userSession: UserSession
+    userSession: UserSession,
+    shellViewModel: MainShellViewModel = hiltViewModel()
 ) {
     val context        = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showGpsDialog  by remember { mutableStateOf(false) }
+    val isOnline by shellViewModel.isOnline.collectAsStateWithLifecycle(initialValue = true)
 
     // Check GPS on every resume (covers app launch + return from Settings)
     DisposableEffect(lifecycleOwner) {
@@ -173,16 +182,48 @@ fun MainShell(
         )
     }
 
-    if (userSession.userRole == "citizen") {
-        CitizenShell(
-            onLogout = onLogout,
-            userSession = userSession
-        )
-    } else {
-        StaffShell(
-            onLogout = onLogout,
-            userSession = userSession
-        )
+    Column(modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = !isOnline,
+            enter   = expandVertically(),
+            exit    = shrinkVertically()
+        ) {
+            Surface(color = MaterialTheme.colorScheme.errorContainer) {
+                Row(
+                    modifier              = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        painter            = painterResource(R.drawable.ic_wifi_off),
+                        contentDescription = null,
+                        tint               = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier           = Modifier.size(18.dp)
+                    )
+                    Text(
+                        "You are offline — some features may be unavailable",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f)) {
+            if (userSession.userRole == "citizen") {
+                CitizenShell(
+                    onLogout = onLogout,
+                    userSession = userSession
+                )
+            } else {
+                StaffShell(
+                    onLogout = onLogout,
+                    userSession = userSession
+                )
+            }
+        }
     }
 }
 
@@ -810,10 +851,18 @@ private fun StaffShell(
                             launchSingleTop = true
                             restoreState    = true
                         }
-                    }
+                    },
+                    onNavigateToAnalytics = { innerNav.navigate("analytics") },
+                    onNavigateToReports   = { innerNav.navigate("reports") }
                 )
             }
             composable("map") { Box(Modifier.fillMaxSize()) }
+            composable("analytics") {
+                AdminAnalyticsScreen(onBack = { innerNav.popBackStack() })
+            }
+            composable("reports") {
+                AdminReportScreen(onBack = { innerNav.popBackStack() })
+            }
             composable("submissions") {
                 val typeArg   = pendingTypeFilter.also   { pendingTypeFilter   = null }
                 val statusArg = pendingStatusFilter.also { pendingStatusFilter = null }

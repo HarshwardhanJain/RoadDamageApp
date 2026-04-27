@@ -25,6 +25,7 @@ playServicesLocation = "21.3.0"
 lifecycleViewModelCompose = "2.8.7"
 lifecycleService = "2.8.7"
 kotlinxSerializationJson = "1.8.1"
+# vico removed - using Canvas-based charts instead
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -86,6 +87,8 @@ lifecycle-service = { group = "androidx.lifecycle", name = "lifecycle-service", 
 
 # Kotlinx Serialization
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+
+# Vico charts
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

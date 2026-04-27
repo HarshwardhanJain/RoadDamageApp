@@ -9,26 +9,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.roaddamageapp.R
 import com.example.roaddamageapp.data.model.AdminComplaintResponse
 import com.example.roaddamageapp.data.model.AdminDetectionItem
 import com.example.roaddamageapp.data.model.AdminGpsTrackResponse
 import com.example.roaddamageapp.ui.components.CenteredInfoWindow
 import com.example.roaddamageapp.ui.components.FullScreenLoading
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Refresh
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -71,6 +74,7 @@ fun AdminMapScreen(
     }
 
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    var heatmapEnabled by remember { mutableStateOf(false) }
 
     // Wait for GPS before revealing the map; time out after 8 s so GPS-denied users still see the map
     var locationTimedOut by remember { mutableStateOf(false) }
@@ -127,6 +131,19 @@ fun AdminMapScreen(
             CenterAlignedTopAppBar(
                 title   = { Text("Map", fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    IconToggleButton(
+                        checked = heatmapEnabled,
+                        onCheckedChange = { heatmapEnabled = it }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_heatmap),
+                            contentDescription = "Toggle Heatmap",
+                            tint = if (heatmapEnabled)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                LocalContentColor.current
+                        )
+                    }
                     IconButton(onClick = { viewModel.loadMapData() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
@@ -153,13 +170,14 @@ fun AdminMapScreen(
                     ?: (28.6139 to 77.2090)
 
                 AdminOsmMap(
-                    modifier      = Modifier.fillMaxSize(),
-                    defaultCenter = defaultCenter,
-                    complaints    = state.complaints,
-                    surveyTracks  = state.surveyTracks,
-                    detections    = state.detections,
-                    userLocation  = userLocation,
-                    onMapReady    = { mapViewRef = it }
+                    modifier       = Modifier.fillMaxSize(),
+                    defaultCenter  = defaultCenter,
+                    complaints     = state.complaints,
+                    surveyTracks   = state.surveyTracks,
+                    detections     = state.detections,
+                    userLocation   = userLocation,
+                    heatmapEnabled = heatmapEnabled,
+                    onMapReady     = { mapViewRef = it }
                 )
             }
 
@@ -216,6 +234,7 @@ private fun AdminOsmMap(
     surveyTracks: List<AdminGpsTrackResponse>,
     detections: List<AdminDetectionItem>,
     userLocation: Pair<Double, Double>?,
+    heatmapEnabled: Boolean,
     onMapReady: (MapView) -> Unit
 ) {
     val context     = LocalContext.current
@@ -263,20 +282,25 @@ private fun AdminOsmMap(
                 }
             }
 
-            // Damage detection markers — severity-colored dots on the survey track
-            detections
-                .filter { it.latitude != 0.0 || it.longitude != 0.0 }
-                .forEach { d ->
-                    val marker = Marker(mapView).apply {
-                        position   = GeoPoint(d.latitude, d.longitude)
-                        title      = d.damageType
-                        snippet    = "${d.severity} · ${d.eventCount} reports · ${"%.0f".format(d.confidence * 100)}%"
-                        infoWindow = CenteredInfoWindow(mapView)
-                        icon       = adminCircleDrawable(context, severityColor(d.severity), 12)
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            if (heatmapEnabled) {
+                // Heatmap mode — RadialGradient density overlay, no individual detection markers
+                mapView.overlays.add(HeatmapOverlay(detections))
+            } else {
+                // Damage detection markers — severity-colored dots on the survey track
+                detections
+                    .filter { it.latitude != 0.0 || it.longitude != 0.0 }
+                    .forEach { d ->
+                        val marker = Marker(mapView).apply {
+                            position   = GeoPoint(d.latitude, d.longitude)
+                            title      = d.damageType
+                            snippet    = "${d.severity} · ${d.eventCount} reports · ${"%.0f".format(d.confidence * 100)}%"
+                            infoWindow = CenteredInfoWindow(mapView)
+                            icon       = adminCircleDrawable(context, severityColor(d.severity), 12)
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        }
+                        mapView.overlays.add(marker)
                     }
-                    mapView.overlays.add(marker)
-                }
+            }
 
             // Complaint markers — orange dots
             complaints

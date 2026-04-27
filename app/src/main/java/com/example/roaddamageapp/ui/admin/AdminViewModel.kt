@@ -1,5 +1,6 @@
 package com.example.roaddamageapp.ui.admin
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
@@ -9,7 +10,10 @@ import com.example.roaddamageapp.data.model.ComplaintDetailResponse
 import com.example.roaddamageapp.data.model.SubmissionType
 import com.example.roaddamageapp.data.model.WarnUserRequest
 import com.example.roaddamageapp.data.remote.ApiService
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -18,12 +22,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
 class AdminViewModel @Inject constructor(
-    private val apiService: ApiService
+    private val apiService: ApiService,
+    @param:ApplicationContext private val context: Context
 ) : ViewModel() {
+
+    private val gson = Gson()
+    private val cacheFile = File(context.filesDir, "admin_submissions_cache.json")
 
     // ── Submissions (complaints + surveys unified) ────────────────────────────
 
@@ -85,8 +94,16 @@ class AdminViewModel @Inject constructor(
             val surveysResult    = surveysDeferred.await()
 
             if (complaintsResult.isFailure && surveysResult.isFailure) {
-                _submissionsState.update {
-                    it.copy(loading = false, error = complaintsResult.exceptionOrNull()?.message)
+                // Fall back to disk cache if available
+                val cached = readCache()
+                if (cached != null) {
+                    _submissionsState.update {
+                        it.copy(loading = false, items = cached, error = "Offline — showing cached data")
+                    }
+                } else {
+                    _submissionsState.update {
+                        it.copy(loading = false, error = complaintsResult.exceptionOrNull()?.message)
+                    }
                 }
                 return@launch
             }
@@ -123,6 +140,7 @@ class AdminViewModel @Inject constructor(
             }
 
             val merged = (complaintItems + surveyItems).sortedByDescending { it.submittedAt }
+            writeCache(merged)
             _submissionsState.update { it.copy(loading = false, items = merged) }
             schedulePollingIfNeeded(merged)
         }
@@ -142,6 +160,16 @@ class AdminViewModel @Inject constructor(
         pollingJob?.cancel()
         pollingJob = null
     }
+
+    private fun writeCache(items: List<AdminSubmissionItem>) {
+        runCatching { cacheFile.writeText(gson.toJson(items)) }
+    }
+
+    private fun readCache(): List<AdminSubmissionItem>? = runCatching {
+        if (!cacheFile.exists()) return null
+        val type = object : TypeToken<List<AdminSubmissionItem>>() {}.type
+        gson.fromJson<List<AdminSubmissionItem>>(cacheFile.readText(), type)
+    }.getOrNull()
 
     fun setSubmissionsSearch(q: String)     = _submissionsState.update { it.copy(searchQuery = q) }
     fun setSubmissionsSort(order: String)   = _submissionsState.update { it.copy(sortOrder = order) }

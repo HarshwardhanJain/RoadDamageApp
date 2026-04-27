@@ -245,9 +245,10 @@ fun ComplaintListScreen(
                         items(filteredComplaints, key = { it.id }) { complaint ->
                             ComplaintCard(
                                 complaint = complaint,
-                                onDelete = { viewModel.deleteComplaint(it) },
+                                onDelete  = { viewModel.deleteComplaint(it) },
                                 onViewOnMap = onViewOnMap,
-                                onEdit = onEditComplaint
+                                onEdit    = onEditComplaint,
+                                onRetry   = { viewModel.retryUpload(it) }
                             )
                         }
                     }
@@ -326,7 +327,8 @@ private fun ComplaintCard(
     complaint: ComplaintEntity,
     onDelete: (ComplaintEntity) -> Unit,
     onViewOnMap: ((Double, Double) -> Unit)?,
-    onEdit: ((Long) -> Unit)?
+    onEdit: ((Long) -> Unit)?,
+    onRetry: ((ComplaintEntity) -> Unit)? = null
 ) {
     val date = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
         .format(Date(complaint.createdAt))
@@ -518,6 +520,28 @@ private fun ComplaintCard(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text("Delete", fontSize = 13.sp)
+                        }
+
+                        // Retry button — only shown when upload failed
+                        if (complaint.uploadStatus == "FAILED" && onRetry != null) {
+                            Button(
+                                onClick        = { onRetry(complaint) },
+                                modifier       = Modifier.weight(1f),
+                                shape          = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                colors         = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor   = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            ) {
+                                Icon(
+                                    imageVector        = Icons.Default.CameraAlt,
+                                    contentDescription = null,
+                                    modifier           = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Retry", fontSize = 13.sp)
+                            }
                         }
                     }
                 }

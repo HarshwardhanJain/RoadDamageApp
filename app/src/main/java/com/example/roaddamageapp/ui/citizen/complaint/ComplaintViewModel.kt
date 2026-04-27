@@ -151,6 +151,13 @@ class ComplaintViewModel @Inject constructor(
         }
     }
 
+    fun retryUpload(complaint: ComplaintEntity) {
+        viewModelScope.launch {
+            complaintDao.update(complaint.copy(uploadStatus = "PENDING", retryCount = 0))
+            uploadScheduler.scheduleComplaintUpload(complaint.id)
+        }
+    }
+
     fun deleteComplaint(complaint: ComplaintEntity) {
         viewModelScope.launch {
             val serverId = complaint.serverComplaintId
