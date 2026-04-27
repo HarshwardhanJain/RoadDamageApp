@@ -340,15 +340,7 @@ private fun CitizenShell(
                     else Modifier
                 )
         ) {
-            composable("home") {
-                CitizenMapScreen(
-                    onBack = null,
-                    focusPoint = pendingMapFocus,
-                    onFocusConsumed = { pendingMapFocus = null },
-                    focusSurveyTrackId = pendingSurveyTrackId,
-                    onSurveyTrackConsumed = { pendingSurveyTrackId = null }
-                )
-            }
+            composable("home") { Box(Modifier.fillMaxSize()) }
             composable("complaints") {
                 ComplaintListScreen(
                     onNewComplaint = { innerNav.navigate("report") },
@@ -470,6 +462,23 @@ private fun CitizenShell(
                     }
                 )
             }
+        }
+
+        // Always-alive map: keeps the AndroidView in composition so tiles don't reload on every tab switch.
+        // size(0.dp) makes it invisible without removing it from the composition tree.
+        Box(
+            modifier = if (currentRoute == "home")
+                Modifier.fillMaxSize().padding(bottom = BAR_HEIGHT + BUBBLE_RADIUS)
+            else
+                Modifier.size(0.dp)
+        ) {
+            CitizenMapScreen(
+                onBack = null,
+                focusPoint = pendingMapFocus,
+                onFocusConsumed = { pendingMapFocus = null },
+                focusSurveyTrackId = pendingSurveyTrackId,
+                onSurveyTrackConsumed = { pendingSurveyTrackId = null }
+            )
         }
 
         if (!isFullScreenRoute) CitizenBottomNav(
@@ -804,15 +813,7 @@ private fun StaffShell(
                     }
                 )
             }
-            composable("map") {
-                AdminMapScreen(
-                    focusPoint        = pendingAdminMapFocus,
-                    onFocusConsumed   = { pendingAdminMapFocus = null },
-                    focusSurveyId     = pendingAdminSurveyTrackId,
-                    onSurveyConsumed  = { pendingAdminSurveyTrackId = null },
-                    viewModel         = mapViewModel
-                )
-            }
+            composable("map") { Box(Modifier.fillMaxSize()) }
             composable("submissions") {
                 val typeArg   = pendingTypeFilter.also   { pendingTypeFilter   = null }
                 val statusArg = pendingStatusFilter.also { pendingStatusFilter = null }
@@ -846,6 +847,22 @@ private fun StaffShell(
             composable("settings") {
                 ProfileScreen(userSession = userSession, onLogout = onLogout)
             }
+        }
+
+        // Always-alive map: keeps the AndroidView in composition so tiles don't reload on every tab switch.
+        Box(
+            modifier = if (currentRoute == "map")
+                Modifier.fillMaxSize().padding(bottom = BAR_HEIGHT + BUBBLE_RADIUS)
+            else
+                Modifier.size(0.dp)
+        ) {
+            AdminMapScreen(
+                focusPoint        = pendingAdminMapFocus,
+                onFocusConsumed   = { pendingAdminMapFocus = null },
+                focusSurveyId     = pendingAdminSurveyTrackId,
+                onSurveyConsumed  = { pendingAdminSurveyTrackId = null },
+                viewModel         = mapViewModel
+            )
         }
 
         WavyBottomNav(
