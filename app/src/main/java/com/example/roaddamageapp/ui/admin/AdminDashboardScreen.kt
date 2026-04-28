@@ -139,7 +139,9 @@ fun AdminDashboardScreen(
             ) {
                 StatCard(
                     label     = "Total Submissions",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = totalCount.toString(),
+                    valueStyle = MaterialTheme.typography.titleLarge,
                     icon      = painterResource(R.drawable.submissions_admin),
                     iconColor = TealSecondary,
                     bgColor   = TealContainer,
@@ -149,7 +151,9 @@ fun AdminDashboardScreen(
                 )
                 StatCard(
                     label     = "Total Users",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = usersCount.toString(),
+                    valueStyle = MaterialTheme.typography.titleLarge,
                     icon      = painterResource(R.drawable.user_management),
                     iconColor = TealSecondary,
                     bgColor   = TealContainer,
@@ -165,7 +169,9 @@ fun AdminDashboardScreen(
             ) {
                 StatCard(
                     label     = "Complaints",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = complaintsCount.toString(),
+                    valueStyle = MaterialTheme.typography.titleLarge,
                     icon      = painterResource(R.drawable.complaints_admin),
                     iconColor = StatusWarning,
                     bgColor   = AmberContainer,
@@ -175,7 +181,9 @@ fun AdminDashboardScreen(
                 )
                 StatCard(
                     label     = "Surveys",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = surveysCount.toString(),
+                    valueStyle = MaterialTheme.typography.titleLarge,
                     icon      = painterResource(R.drawable.survey_admin),
                     iconColor = BrandBlue,
                     bgColor   = BrandBlueLight,
@@ -192,7 +200,9 @@ fun AdminDashboardScreen(
             ) {
                 StatCard(
                     label     = "Approved",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = approvedCount.toString(),
+                    valueStyle = MaterialTheme.typography.titleLarge,
                     icon      = painterResource(R.drawable.approved),
                     iconColor = StatusSuccess,
                     bgColor   = GreenContainer,
@@ -202,7 +212,9 @@ fun AdminDashboardScreen(
                 )
                 StatCard(
                     label     = "Rejected",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = rejectedCount.toString(),
+                    valueStyle = MaterialTheme.typography.titleLarge,
                     icon      = painterResource(R.drawable.rejected),
                     iconColor = StatusError,
                     bgColor   = RedContainer,
@@ -254,7 +266,7 @@ fun AdminDashboardScreen(
                     ) {
                         Text(
                             "Damage Type Breakdown",
-                            style      = MaterialTheme.typography.labelLarge,
+                            style      = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color      = Color.Black
                         )
@@ -265,7 +277,7 @@ fun AdminDashboardScreen(
                                 FilterChip(
                                     selected = damageTab == tab,
                                     onClick  = { damageTab = tab },
-                                    label    = { Text(tab.replace("_", " "), fontSize = 10.sp) },
+                                    label    = { Text(tab.replace("_", " "), fontSize = 12.sp) },
                                     modifier = Modifier.height(28.dp)
                                 )
                             }
@@ -280,11 +292,11 @@ fun AdminDashboardScreen(
                                 painter            = painterResource(R.drawable.camera),
                                 contentDescription = null,
                                 modifier           = Modifier.size(14.dp),
-                                tint               = TealSecondary
+                                tint               = Color.Black
                             )
                             Text(
                                 "Complaints (AI detected)",
-                                style      = MaterialTheme.typography.labelMedium,
+                                style      = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color      = Color.Black
                             )
@@ -292,7 +304,7 @@ fun AdminDashboardScreen(
                         if (fromComplaints.isEmpty()) {
                             Text(
                                 "No complaint data for this filter",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = Color.Black
                             )
                         } else {
@@ -312,11 +324,11 @@ fun AdminDashboardScreen(
                                 painter            = painterResource(R.drawable.video),
                                 contentDescription = null,
                                 modifier           = Modifier.size(14.dp),
-                                tint               = TealSecondary
+                                tint               = Color.Black
                             )
                             Text(
                                 "Surveys (AI detected)",
-                                style      = MaterialTheme.typography.labelMedium,
+                                style      = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color      = Color.Black
                             )
@@ -324,7 +336,7 @@ fun AdminDashboardScreen(
                         if (fromSurveys.isEmpty()) {
                             Text(
                                 "No survey detection data for this filter",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = Color.Black
                             )
                         } else {
@@ -339,7 +351,7 @@ fun AdminDashboardScreen(
             // Quick Actions
             Text(
                 "Quick Actions",
-                style      = MaterialTheme.typography.labelMedium,
+                style      = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color      = Color.Black
             )
@@ -349,7 +361,9 @@ fun AdminDashboardScreen(
             ) {
                 StatCard(
                     label     = "Analytics",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = "Trend",
+                    valueStyle = MaterialTheme.typography.bodyLarge,
                     icon      = painterResource(R.drawable.trend_analytics),
                     iconColor = TealSecondary,
                     bgColor   = TealContainer,
@@ -359,10 +373,12 @@ fun AdminDashboardScreen(
                 )
                 StatCard(
                     label     = "AI Report",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
                     value     = "Export",
+                    valueStyle = MaterialTheme.typography.bodyLarge,
                     icon      = painterResource(R.drawable.export_ai_report),
-                    iconColor = BrandBlue,
-                    bgColor   = BrandBlueLight,
+                    iconColor = TealSecondary,
+                    bgColor   = TealContainer,
                     loading   = false,
                     onClick   = { onNavigateToReports?.invoke() },
                     modifier  = Modifier.weight(1f)
@@ -399,7 +415,7 @@ private fun DamageTypeRow(type: String, count: Int, maxCount: Float) {
             type.replace("_", " ")
                 .split(" ")
                 .joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } },
-            style    = MaterialTheme.typography.bodySmall,
+            style    = MaterialTheme.typography.bodyMedium,
             color    = Color.Black,
             modifier = Modifier.width(110.dp),
             maxLines = 1,
@@ -413,7 +429,7 @@ private fun DamageTypeRow(type: String, count: Int, maxCount: Float) {
         )
         Text(
             count.toString(),
-            style      = MaterialTheme.typography.labelSmall,
+            style      = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color      = Color.Black,
             modifier   = Modifier.width(24.dp),
@@ -431,6 +447,8 @@ private fun StatCard(
     bgColor: Color,
     loading: Boolean,
     onClick: (() -> Unit)? = null,
+    valueStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineSmall,
+    labelStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelMedium,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -460,14 +478,14 @@ private fun StatCard(
             } else {
                 Text(
                     value,
-                    style      = MaterialTheme.typography.headlineSmall,
+                    style      = valueStyle,
                     fontWeight = FontWeight.Bold,
                     color      = Color.Black
                 )
             }
             Text(
                 label,
-                style = MaterialTheme.typography.labelMedium,
+                style = labelStyle,
                 fontWeight = FontWeight.Bold,
                 color = Color.Black
             )

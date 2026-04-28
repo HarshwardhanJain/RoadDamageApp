@@ -1,8 +1,14 @@
 package com.example.roaddamageapp.ui.admin
 
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.rememberLottieComposition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,11 +33,21 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 internal fun formatDateMs(ms: Long): String =
     SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(ms))
+
+internal fun formatPeriodLabel(period: String): String = try {
+    when (period.length) {
+        7    -> SimpleDateFormat("yyyy-MM",    Locale.getDefault()).parse(period)
+                    ?.let { SimpleDateFormat("MMM yy", Locale.getDefault()).format(it) } ?: period
+        else -> SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(period)
+                    ?.let { SimpleDateFormat("MMM d",  Locale.getDefault()).format(it) } ?: period
+    }
+} catch (_: Exception) { period }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,8 +57,9 @@ fun AdminAnalyticsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    var showFromPicker by remember { mutableStateOf(false) }
-    var showToPicker   by remember { mutableStateOf(false) }
+    var showFromPicker  by remember { mutableStateOf(false) }
+    var showToPicker    by remember { mutableStateOf(false) }
+    var selectedPreset  by remember { mutableStateOf("30D") }
 
     Scaffold(
         topBar = {
@@ -72,39 +89,56 @@ fun AdminAnalyticsScreen(
             Spacer(Modifier.height(4.dp))
 
             // Date range selector
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick          = { showFromPicker = true },
-                    modifier         = Modifier.weight(1f),
-                    contentPadding   = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        "From: ${formatDateMs(state.fromMs)}",
-                        maxLines  = 2,
-                        fontSize  = 11.sp,
-                        lineHeight = 14.sp
-                    )
+            DateRangePresetRow(
+                selectedPreset = selectedPreset,
+                onPresetSelected = { preset ->
+                    selectedPreset = preset
+                    if (preset != "Custom") {
+                        val now  = System.currentTimeMillis()
+                        val from = when (preset) {
+                            "7D"  -> now - 7  * 86_400_000L
+                            "30D" -> now - 30 * 86_400_000L
+                            "3M"  -> Calendar.getInstance().apply { add(Calendar.MONTH, -3) }.timeInMillis
+                            else  -> Calendar.getInstance().apply { add(Calendar.MONTH, -6) }.timeInMillis
+                        }
+                        viewModel.setDateRange(from, now)
+                    } else {
+                        showFromPicker = true
+                    }
                 }
-                OutlinedButton(
-                    onClick          = { showToPicker = true },
-                    modifier         = Modifier.weight(1f),
-                    contentPadding   = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            )
+            if (selectedPreset == "Custom") {
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "To: ${formatDateMs(state.toMs)}",
-                        maxLines  = 2,
-                        fontSize  = 11.sp,
-                        lineHeight = 14.sp
-                    )
+                    OutlinedButton(
+                        onClick        = { showFromPicker = true },
+                        modifier       = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Text("From: ${formatDateMs(state.fromMs)}", fontSize = 12.sp, maxLines = 2)
+                    }
+                    OutlinedButton(
+                        onClick        = { showToPicker = true },
+                        modifier       = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Text("To: ${formatDateMs(state.toMs)}", fontSize = 12.sp, maxLines = 2)
+                    }
                 }
             }
 
             if (state.loading) {
                 Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    val composition by rememberLottieComposition(
+                        LottieCompositionSpec.Asset("Loading_Animation.json")
+                    )
+                    LottieAnimation(
+                        composition = composition,
+                        iterations  = LottieConstants.IterateForever,
+                        modifier    = Modifier.size(120.dp)
+                    )
                 }
             } else if (state.error != null) {
                 Text(
@@ -113,48 +147,6 @@ fun AdminAnalyticsScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
             } else {
-                // Timeline line chart
-                Card(
-                    modifier  = Modifier.fillMaxWidth(),
-                    elevation = CardDefaults.cardElevation(2.dp)
-                ) {
-                    Column(
-                        modifier            = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            "Submission Volume Over Time",
-                            style      = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            LegendDot(Color(0xFF2196F3), "Complaints")
-                            LegendDot(Color(0xFF4CAF50), "Surveys")
-                        }
-                        if (state.timeline.size >= 2) {
-                            SimpleLineChart(
-                                series = listOf(
-                                    Color(0xFF2196F3) to state.timeline.map { it.complaints.toFloat() },
-                                    Color(0xFF4CAF50) to state.timeline.map { it.surveys.toFloat() }
-                                ),
-                                labels = state.timeline.map { it.month.takeLast(5) },
-                                modifier = Modifier.fillMaxWidth().height(200.dp)
-                            )
-                        } else {
-                            Box(
-                                Modifier.fillMaxWidth().height(80.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "No data for this period",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
                 // Damage breakdown bar chart
                 Card(
                     modifier  = Modifier.fillMaxWidth(),
@@ -170,7 +162,7 @@ fun AdminAnalyticsScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         if (state.damageBreakdown.isNotEmpty()) {
-                            val months      = state.damageBreakdown.map { it.month }.distinct().sorted()
+                            val periods     = state.damageBreakdown.map { it.period }.distinct().sorted()
                             val damageTypes = state.damageBreakdown.map { it.damageType }.distinct()
                             val typeColors  = damageTypeChartColors(damageTypes)
 
@@ -181,14 +173,14 @@ fun AdminAnalyticsScreen(
                             }
 
                             SimpleGroupedBarChart(
-                                groups     = months.map { month ->
+                                groups     = periods.map { period ->
                                     damageTypes.map { type ->
                                         state.damageBreakdown
-                                            .firstOrNull { it.month == month && it.damageType == type }
+                                            .firstOrNull { it.period == period && it.damageType == type }
                                             ?.count?.toFloat() ?: 0f
                                     }
                                 },
-                                groupLabels = months.map { it.takeLast(5) },
+                                groupLabels = periods.map { formatPeriodLabel(it) },
                                 barColors   = typeColors,
                                 modifier    = Modifier.fillMaxWidth().height(200.dp)
                             )
@@ -252,6 +244,27 @@ internal fun AdminDatePickerDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     ) {
         DatePicker(state = pickerState)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DateRangePresetRow(
+    selectedPreset: String,
+    onPresetSelected: (String) -> Unit
+) {
+    val presets = listOf("7D" to "7 Days", "30D" to "30 Days", "3M" to "3 Months", "6M" to "6 Months", "Custom" to "Custom")
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding        = PaddingValues(horizontal = 0.dp)
+    ) {
+        items(presets) { (key, label) ->
+            FilterChip(
+                selected = selectedPreset == key,
+                onClick  = { onPresetSelected(key) },
+                label    = { Text(label) }
+            )
+        }
     }
 }
 

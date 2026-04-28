@@ -19,7 +19,7 @@ data class AdminAnalyticsState(
     val error: String? = null,
     val timeline: List<AnalyticsTimelinePoint> = emptyList(),
     val damageBreakdown: List<DamageBreakdownPoint> = emptyList(),
-    val fromMs: Long = Calendar.getInstance().apply { add(Calendar.MONTH, -6) }.timeInMillis,
+    val fromMs: Long = System.currentTimeMillis() - 30 * 86_400_000L,
     val toMs: Long = System.currentTimeMillis()
 )
 
@@ -38,14 +38,24 @@ class AdminAnalyticsViewModel @Inject constructor(
         loadAnalytics()
     }
 
+    private fun granularityFor(fromMs: Long, toMs: Long): String {
+        val days = (toMs - fromMs) / 86_400_000L
+        return when {
+            days <= 60  -> "day"
+            days <= 180 -> "week"
+            else        -> "month"
+        }
+    }
+
     fun loadAnalytics() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             val from = _state.value.fromMs
             val to   = _state.value.toMs
+            val gran = granularityFor(from, to)
             try {
-                val timelineDeferred  = async { apiService.adminGetAnalyticsTimeline(from, to) }
-                val breakdownDeferred = async { apiService.adminGetDamageBreakdown(from, to) }
+                val timelineDeferred  = async { apiService.adminGetAnalyticsTimeline(from, to, gran) }
+                val breakdownDeferred = async { apiService.adminGetDamageBreakdown(from, to, gran) }
                 val timeline  = timelineDeferred.await()
                 val breakdown = breakdownDeferred.await()
                 _state.update { it.copy(loading = false, timeline = timeline, damageBreakdown = breakdown) }

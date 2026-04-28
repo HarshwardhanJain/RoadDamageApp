@@ -212,13 +212,15 @@ interface ApiService {
     @GET("admin/analytics/timeline")
     suspend fun adminGetAnalyticsTimeline(
         @Query("from_ms") fromMs: Long,
-        @Query("to_ms") toMs: Long
+        @Query("to_ms") toMs: Long,
+        @Query("granularity") granularity: String
     ): List<AnalyticsTimelinePoint>
 
     @GET("admin/analytics/damage-breakdown")
     suspend fun adminGetDamageBreakdown(
         @Query("from_ms") fromMs: Long,
-        @Query("to_ms") toMs: Long
+        @Query("to_ms") toMs: Long,
+        @Query("granularity") granularity: String
     ): List<DamageBreakdownPoint>
 
     @POST("admin/reports/generate")

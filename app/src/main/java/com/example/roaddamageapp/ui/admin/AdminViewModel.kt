@@ -34,6 +34,10 @@ class AdminViewModel @Inject constructor(
     private val gson = Gson()
     private val cacheFile = File(context.filesDir, "admin_submissions_cache.json")
 
+    companion object {
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L // 5 minutes
+    }
+
     // ── Submissions (complaints + surveys unified) ────────────────────────────
 
     data class SubmissionsState(
@@ -43,7 +47,8 @@ class AdminViewModel @Inject constructor(
         val searchQuery: String = "",
         val sortOrder: String = "newest",       // "newest" | "oldest" | "complaints" | "surveys"
         val typeFilter: String? = null,          // null=ALL | "COMPLAINT" | "SURVEY"
-        val statusFilter: String? = null         // null=ALL | "OPEN" | "IN_REVIEW" | "RESOLVED" | "REJECTED"
+        val statusFilter: String? = null,        // null=ALL | "OPEN" | "IN_REVIEW" | "RESOLVED" | "REJECTED"
+        val lastLoadedAt: Long = 0L
     )
 
     private val _submissionsState = MutableStateFlow(SubmissionsState())
@@ -84,7 +89,9 @@ class AdminViewModel @Inject constructor(
         list
     }
 
-    fun loadSubmissions() {
+    fun loadSubmissions(force: Boolean = false) {
+        val state = _submissionsState.value
+        if (!force && state.items.isNotEmpty() && System.currentTimeMillis() - state.lastLoadedAt < CACHE_TTL_MS) return
         viewModelScope.launch {
             _submissionsState.update { it.copy(loading = true, error = null) }
             val complaintsDeferred = async { runCatching { apiService.adminGetComplaints() } }
@@ -141,7 +148,7 @@ class AdminViewModel @Inject constructor(
 
             val merged = (complaintItems + surveyItems).sortedByDescending { it.submittedAt }
             writeCache(merged)
-            _submissionsState.update { it.copy(loading = false, items = merged) }
+            _submissionsState.update { it.copy(loading = false, items = merged, lastLoadedAt = System.currentTimeMillis()) }
             schedulePollingIfNeeded(merged)
         }
     }
@@ -288,7 +295,8 @@ class AdminViewModel @Inject constructor(
         val users: List<AdminUserResponse> = emptyList(),
         val error: String? = null,
         val actionSuccess: String? = null,
-        val searchQuery: String = ""
+        val searchQuery: String = "",
+        val lastLoadedAt: Long = 0L
     )
 
     private val _usersState = MutableStateFlow(UsersState())
@@ -306,11 +314,13 @@ class AdminViewModel @Inject constructor(
 
     fun setUsersSearch(q: String) = _usersState.update { it.copy(searchQuery = q) }
 
-    fun loadUsers() {
+    fun loadUsers(force: Boolean = false) {
+        val state = _usersState.value
+        if (!force && state.users.isNotEmpty() && System.currentTimeMillis() - state.lastLoadedAt < CACHE_TTL_MS) return
         viewModelScope.launch {
             _usersState.update { it.copy(loading = true, error = null) }
             runCatching { apiService.adminGetUsers() }
-                .onSuccess { list -> _usersState.update { it.copy(loading = false, users = list) } }
+                .onSuccess { list -> _usersState.update { it.copy(loading = false, users = list, lastLoadedAt = System.currentTimeMillis()) } }
                 .onFailure { e  -> _usersState.update { it.copy(loading = false, error = e.message) } }
         }
     }

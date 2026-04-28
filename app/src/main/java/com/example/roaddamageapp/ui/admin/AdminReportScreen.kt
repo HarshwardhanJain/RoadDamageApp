@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.util.Calendar
 
 private val DAMAGE_TYPES = listOf(
     null to "All Types",
@@ -36,6 +37,7 @@ fun AdminReportScreen(
     var showFromPicker      by remember { mutableStateOf(false) }
     var showToPicker        by remember { mutableStateOf(false) }
     var damageTypeExpanded  by remember { mutableStateOf(false) }
+    var selectedPreset      by remember { mutableStateOf("3M") }
 
     LaunchedEffect(state.successMessage) {
         state.successMessage?.let {
@@ -77,33 +79,43 @@ fun AdminReportScreen(
             Spacer(Modifier.height(4.dp))
 
             // Date range
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick        = { showFromPicker = true },
-                    modifier       = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        "From: ${formatDateMs(state.fromMs)}",
-                        maxLines   = 2,
-                        fontSize   = 11.sp,
-                        lineHeight = 14.sp
-                    )
+            DateRangePresetRow(
+                selectedPreset   = selectedPreset,
+                onPresetSelected = { preset ->
+                    selectedPreset = preset
+                    if (preset != "Custom") {
+                        val now  = System.currentTimeMillis()
+                        val from = when (preset) {
+                            "7D"  -> now - 7  * 86_400_000L
+                            "30D" -> now - 30 * 86_400_000L
+                            "3M"  -> Calendar.getInstance().apply { add(Calendar.MONTH, -3) }.timeInMillis
+                            else  -> Calendar.getInstance().apply { add(Calendar.MONTH, -6) }.timeInMillis
+                        }
+                        viewModel.setDateRange(from, now)
+                    } else {
+                        showFromPicker = true
+                    }
                 }
-                OutlinedButton(
-                    onClick        = { showToPicker = true },
-                    modifier       = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            )
+            if (selectedPreset == "Custom") {
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "To: ${formatDateMs(state.toMs)}",
-                        maxLines   = 2,
-                        fontSize   = 11.sp,
-                        lineHeight = 14.sp
-                    )
+                    OutlinedButton(
+                        onClick        = { showFromPicker = true },
+                        modifier       = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Text("From: ${formatDateMs(state.fromMs)}", fontSize = 12.sp, maxLines = 2)
+                    }
+                    OutlinedButton(
+                        onClick        = { showToPicker = true },
+                        modifier       = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Text("To: ${formatDateMs(state.toMs)}", fontSize = 12.sp, maxLines = 2)
+                    }
                 }
             }
 
@@ -145,7 +157,7 @@ fun AdminReportScreen(
             ) {
                 Column {
                     Text("Include AI Narrative", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text("Uses Groq LLM to generate insights", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Uses LLM to Generate Insights", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked         = state.includeAi,
@@ -168,19 +180,23 @@ fun AdminReportScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Generating…")
                 } else {
-                    Text("Generate AI Report")
+                    Text("Generate Insights")
                 }
             }
 
             // Export button — only shown after a successful generate
             if (state.reportReady) {
-                OutlinedButton(
+                Button(
                     onClick  = { viewModel.exportReport("pdf") },
                     enabled  = !state.loading && !state.exportLoading,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (state.exportLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(
+                            modifier    = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color       = MaterialTheme.colorScheme.onPrimary
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text("Exporting…")
                     } else {
