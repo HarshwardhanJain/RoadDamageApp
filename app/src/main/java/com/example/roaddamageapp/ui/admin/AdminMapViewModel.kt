@@ -25,12 +25,17 @@ class AdminMapViewModel @Inject constructor(
     private val locationTracker: LocationTracker
 ) : ViewModel() {
 
+    companion object {
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+    }
+
     data class AdminMapState(
         val loading: Boolean = false,
         val complaints: List<AdminComplaintResponse> = emptyList(),
         val surveyTracks: List<AdminGpsTrackResponse> = emptyList(),
         val detections: List<AdminDetectionItem> = emptyList(),
-        val error: String? = null
+        val error: String? = null,
+        val lastLoadedAt: Long = 0L
     )
 
     private val _state = MutableStateFlow(AdminMapState())
@@ -46,7 +51,9 @@ class AdminMapViewModel @Inject constructor(
         startLocationUpdates()
     }
 
-    fun loadMapData() {
+    fun loadMapData(force: Boolean = false) {
+        val s = _state.value
+        if (!force && s.complaints.isNotEmpty() && System.currentTimeMillis() - s.lastLoadedAt < CACHE_TTL_MS) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatching {
@@ -79,7 +86,8 @@ class AdminMapViewModel @Inject constructor(
                         loading      = false,
                         complaints   = complaints,
                         surveyTracks = tracks,
-                        detections   = detections
+                        detections   = detections,
+                        lastLoadedAt = System.currentTimeMillis()
                     )
                 }
                 schedulePollingIfNeeded(surveys.any { it.status == "IN_REVIEW" })
@@ -95,7 +103,7 @@ class AdminMapViewModel @Inject constructor(
         if (hasInReview) {
             pollingJob = viewModelScope.launch {
                 delay(8_000)
-                loadMapData()
+                loadMapData(force = true)
             }
         }
     }

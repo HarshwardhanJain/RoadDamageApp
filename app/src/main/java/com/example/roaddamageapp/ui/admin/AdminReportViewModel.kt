@@ -31,7 +31,7 @@ data class AdminReportState(
     val error: String? = null,
     val successMessage: String? = null,
     val exportMessage: String? = null,
-    val fromMs: Long = Calendar.getInstance().apply { add(Calendar.MONTH, -3) }.timeInMillis,
+    val fromMs: Long = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis,
     val toMs: Long = System.currentTimeMillis(),
     val damageTypeFilter: String? = null,
     val includeAi: Boolean = true

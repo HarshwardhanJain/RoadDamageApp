@@ -26,6 +26,7 @@ import com.example.roaddamageapp.data.model.WarnUserRequest
 import com.example.roaddamageapp.data.model.AccountDeletionRequestBody
 import com.example.roaddamageapp.data.model.AnalyticsTimelinePoint
 import com.example.roaddamageapp.data.model.DamageBreakdownPoint
+import com.example.roaddamageapp.data.model.SeverityTrendPoint
 import com.example.roaddamageapp.data.model.ExportRequest
 import com.example.roaddamageapp.data.model.ReportRequest
 import com.example.roaddamageapp.data.model.ReportResponse
@@ -222,6 +223,13 @@ interface ApiService {
         @Query("to_ms") toMs: Long,
         @Query("granularity") granularity: String
     ): List<DamageBreakdownPoint>
+
+    @GET("admin/analytics/severity-trend")
+    suspend fun adminGetSeverityTrend(
+        @Query("from_ms") fromMs: Long,
+        @Query("to_ms") toMs: Long,
+        @Query("granularity") granularity: String
+    ): List<SeverityTrendPoint>
 
     @POST("admin/reports/generate")
     suspend fun adminGenerateReport(@Body req: ReportRequest): ReportResponse

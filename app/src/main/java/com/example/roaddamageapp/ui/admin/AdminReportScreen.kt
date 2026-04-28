@@ -37,7 +37,7 @@ fun AdminReportScreen(
     var showFromPicker      by remember { mutableStateOf(false) }
     var showToPicker        by remember { mutableStateOf(false) }
     var damageTypeExpanded  by remember { mutableStateOf(false) }
-    var selectedPreset      by remember { mutableStateOf("3M") }
+    var selectedPreset      by remember { mutableStateOf("MONTH") }
 
     LaunchedEffect(state.successMessage) {
         state.successMessage?.let {
@@ -84,14 +84,8 @@ fun AdminReportScreen(
                 onPresetSelected = { preset ->
                     selectedPreset = preset
                     if (preset != "Custom") {
-                        val now  = System.currentTimeMillis()
-                        val from = when (preset) {
-                            "7D"  -> now - 7  * 86_400_000L
-                            "30D" -> now - 30 * 86_400_000L
-                            "3M"  -> Calendar.getInstance().apply { add(Calendar.MONTH, -3) }.timeInMillis
-                            else  -> Calendar.getInstance().apply { add(Calendar.MONTH, -6) }.timeInMillis
-                        }
-                        viewModel.setDateRange(from, now)
+                        val (from, to) = presetToDateRange(preset)
+                        viewModel.setDateRange(from, to)
                     } else {
                         showFromPicker = true
                     }

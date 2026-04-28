@@ -13,3 +13,9 @@ data class DamageBreakdownPoint(
     @SerializedName("damage_type") val damageType: String,
     val count: Int
 )
+
+data class SeverityTrendPoint(
+    val period: String,
+    val severity: String,
+    val count: Int
+)

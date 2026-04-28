@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.roaddamageapp.data.model.AnalyticsTimelinePoint
 import com.example.roaddamageapp.data.model.DamageBreakdownPoint
+import com.example.roaddamageapp.data.model.SeverityTrendPoint
 import com.example.roaddamageapp.data.remote.ApiService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
@@ -19,14 +20,22 @@ data class AdminAnalyticsState(
     val error: String? = null,
     val timeline: List<AnalyticsTimelinePoint> = emptyList(),
     val damageBreakdown: List<DamageBreakdownPoint> = emptyList(),
-    val fromMs: Long = System.currentTimeMillis() - 30 * 86_400_000L,
-    val toMs: Long = System.currentTimeMillis()
+    val severityTrend: List<SeverityTrendPoint> = emptyList(),
+    val fromMs: Long = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis,
+    val toMs: Long = System.currentTimeMillis(),
+    val lastLoadedAt: Long = 0L,
+    val cachedFromMs: Long = 0L,
+    val cachedToMs: Long = 0L
 )
 
 @HiltViewModel
 class AdminAnalyticsViewModel @Inject constructor(
     private val apiService: ApiService
 ) : ViewModel() {
+
+    companion object {
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+    }
 
     private val _state = MutableStateFlow(AdminAnalyticsState())
     val state = _state.asStateFlow()
@@ -47,7 +56,13 @@ class AdminAnalyticsViewModel @Inject constructor(
         }
     }
 
-    fun loadAnalytics() {
+    fun loadAnalytics(force: Boolean = false) {
+        val s = _state.value
+        if (!force
+            && s.timeline.isNotEmpty()
+            && System.currentTimeMillis() - s.lastLoadedAt < CACHE_TTL_MS
+            && s.cachedFromMs == s.fromMs
+            && s.cachedToMs  == s.toMs) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             val from = _state.value.fromMs
@@ -56,9 +71,11 @@ class AdminAnalyticsViewModel @Inject constructor(
             try {
                 val timelineDeferred  = async { apiService.adminGetAnalyticsTimeline(from, to, gran) }
                 val breakdownDeferred = async { apiService.adminGetDamageBreakdown(from, to, gran) }
+                val severityDeferred  = async { apiService.adminGetSeverityTrend(from, to, gran) }
                 val timeline  = timelineDeferred.await()
                 val breakdown = breakdownDeferred.await()
-                _state.update { it.copy(loading = false, timeline = timeline, damageBreakdown = breakdown) }
+                val severity  = severityDeferred.await()
+                _state.update { it.copy(loading = false, timeline = timeline, damageBreakdown = breakdown, severityTrend = severity, lastLoadedAt = System.currentTimeMillis(), cachedFromMs = from, cachedToMs = to) }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = e.message ?: "Failed to load analytics") }
             }
