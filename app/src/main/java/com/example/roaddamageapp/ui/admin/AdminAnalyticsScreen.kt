@@ -29,7 +29,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -171,14 +174,14 @@ fun AdminAnalyticsScreen(
                             SimpleBarChart(
                                 values   = volumes,
                                 labels   = periods.map { formatPeriodLabel(it) },
-                                barColor = Color(0xFF4A7A6E),
-                                modifier = Modifier.fillMaxWidth().height(200.dp)
+                                barColor = Color(0xFF606C38),
+                                modifier = Modifier.fillMaxWidth(0.5f).height(200.dp).align(Alignment.CenterHorizontally)
                             )
                             Row(
                                 modifier              = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                LegendDot(Color(0xFF4A7A6E), "Total Damage")
+                                LegendDot(Color(0xFF606C38), "Total Damage")
                             }
                         }
                     } else { NoDataBox() }
@@ -202,29 +205,25 @@ fun AdminAnalyticsScreen(
                                 },
                                 groupLabels = periods.map { formatPeriodLabel(it) },
                                 barColors   = allTypeColors,
-                                modifier    = Modifier.fillMaxWidth().height(200.dp)
+                                modifier    = Modifier.fillMaxWidth(0.5f).height(200.dp).align(Alignment.CenterHorizontally)
                             )
                             // Row 1: Pothole, Alligator Crack
-                            Row(
-                                modifier              = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment     = Alignment.CenterVertically
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 allDamageTypes.take(2).forEachIndexed { i, type ->
                                     if (i > 0) Spacer(Modifier.width(12.dp))
                                     LegendDot(allTypeColors[i], type.replace("_", " ").split(" ").joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } })
                                 }
                             }
-                            // Row 2: Longitudinal Crack, Transverse Crack, Other
-                            Row(
-                                modifier              = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment     = Alignment.CenterVertically
-                            ) {
-                                allDamageTypes.drop(2).forEachIndexed { i, type ->
+                            // Row 2: Longitudinal Crack, Transverse Crack
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                allDamageTypes.slice(2..3).forEachIndexed { i, type ->
                                     if (i > 0) Spacer(Modifier.width(12.dp))
                                     LegendDot(allTypeColors[i + 2], type.replace("_", " ").split(" ").joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } })
                                 }
+                            }
+                            // Row 3: Other
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                LegendDot(allTypeColors[4], "Other")
                             }
                         }
                     } else { NoDataBox() }
@@ -233,7 +232,7 @@ fun AdminAnalyticsScreen(
                 // ── Chart 3: Severity Distribution — donut ────────────────────
                 TrendCard(title = "Severity Distribution") {
                     val severities = listOf("CRITICAL", "HIGH", "MEDIUM", "LOW")
-                    val sevColors  = listOf(Color(0xFFEF4444), Color(0xFFF97316), Color(0xFFF59E0B), Color(0xFF4CAF50))
+                    val sevColors  = listOf(Color(0xFF606C38), Color(0xFFB5A86A), Color(0xFFDDA15E), Color(0xFFBC6C25))
                     val sevTotals  = severities.map { sev -> state.severityTrend.filter { it.severity == sev }.sumOf { it.count }.toFloat() }
                     if (sevTotals.any { it > 0f }) {
                         Column(
@@ -246,14 +245,10 @@ fun AdminAnalyticsScreen(
                                 colors   = sevColors,
                                 modifier = Modifier.size(180.dp)
                             )
-                            Row(
-                                modifier              = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment     = Alignment.CenterVertically
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 severities.forEachIndexed { i, sev ->
-                                    if (i > 0) Spacer(Modifier.width(16.dp))
-                                    LegendDot(sevColors[i], "${sev.lowercase().replaceFirstChar { it.uppercase() }}  ${sevTotals[i].toInt()}")
+                                    if (i > 0) Spacer(Modifier.width(12.dp))
+                                    LegendDot(sevColors[i], sev.lowercase().replaceFirstChar { it.uppercase() })
                                 }
                             }
                         }
@@ -316,7 +311,7 @@ private fun TrendCard(title: String, content: @Composable ColumnScope.() -> Unit
             modifier            = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             content()
         }
     }
@@ -462,35 +457,29 @@ private fun SimpleBarChart(
     barColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val maxVal = values.maxOrNull()?.takeIf { it > 0f } ?: 1f
+    val maxVal      = values.maxOrNull()?.takeIf { it > 0f } ?: 1f
+    val measurer    = rememberTextMeasurer()
+    val valueStyle  = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    val labelStyle  = TextStyle(color = Color.Gray,  fontSize = 11.sp)
     Canvas(modifier = modifier.padding(bottom = 24.dp, start = 4.dp, end = 4.dp, top = 8.dp)) {
         val w = size.width
         val h = size.height
         val n = values.size.coerceAtLeast(1)
         val slotW = w / n
         val barW  = slotW * 0.65f
-        val labelPaint = android.graphics.Paint().apply {
-            color     = android.graphics.Color.GRAY
-            textSize  = 36f
-            textAlign = android.graphics.Paint.Align.CENTER
-        }
-        val valuePaint = android.graphics.Paint().apply {
-            color          = android.graphics.Color.WHITE
-            textSize       = 34f
-            textAlign      = android.graphics.Paint.Align.CENTER
-            isFakeBoldText = true
-        }
         values.forEachIndexed { i, v ->
-            val barH  = h * (v / maxVal)
-            val left  = i * slotW + (slotW - barW) / 2f
-            val cx    = i * slotW + slotW / 2f
+            val barH = h * (v / maxVal)
+            val left = i * slotW + (slotW - barW) / 2f
+            val cx   = i * slotW + slotW / 2f
             drawRect(barColor, topLeft = Offset(left, h - barH), size = Size(barW, barH))
             // value label centered inside bar
             if (barH > 44f && v > 0f) {
-                val ty = h - barH / 2f + valuePaint.textSize / 3f
-                drawContext.canvas.nativeCanvas.drawText(v.toInt().toString(), cx, ty, valuePaint)
+                val measured = measurer.measure(v.toInt().toString(), valueStyle)
+                drawText(measured, topLeft = Offset(cx - measured.size.width / 2f, h - barH / 2f - measured.size.height / 2f))
             }
-            drawContext.canvas.nativeCanvas.drawText(labels.getOrElse(i) { "" }, cx, h + 40f, labelPaint)
+            // axis label
+            val lMeasured = measurer.measure(labels.getOrElse(i) { "" }, labelStyle)
+            drawText(lMeasured, topLeft = Offset(cx - lMeasured.size.width / 2f, h + 8f))
         }
     }
 }
@@ -502,28 +491,16 @@ private fun SimpleStackedBarChart(
     barColors: List<Color>,
     modifier: Modifier = Modifier
 ) {
-    val maxVal = groups.map { it.sum() }.maxOrNull()?.takeIf { it > 0f } ?: 1f
+    val maxVal     = groups.map { it.sum() }.maxOrNull()?.takeIf { it > 0f } ?: 1f
+    val measurer   = rememberTextMeasurer()
+    val valueStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    val labelStyle = TextStyle(color = Color.Gray,  fontSize = 11.sp)
     Canvas(modifier = modifier.padding(bottom = 24.dp, start = 4.dp, end = 4.dp, top = 8.dp)) {
         val w = size.width
         val h = size.height
         val n = groups.size.coerceAtLeast(1)
         val slotW = w / n
         val barW  = slotW * 0.65f
-        val labelPaint = android.graphics.Paint().apply {
-            color     = android.graphics.Color.GRAY
-            textSize  = 36f
-            textAlign = android.graphics.Paint.Align.CENTER
-        }
-        val valuePaint = android.graphics.Paint().apply {
-            color          = android.graphics.Color.WHITE
-            textSize       = 30f
-            textAlign      = android.graphics.Paint.Align.CENTER
-            isFakeBoldText = true
-        }
-        val dividerPaint = android.graphics.Paint().apply {
-            color       = android.graphics.Color.WHITE
-            strokeWidth = 2f
-        }
         groups.forEachIndexed { gi, segments ->
             val left = gi * slotW + (slotW - barW) / 2f
             val cx   = gi * slotW + slotW / 2f
@@ -532,19 +509,19 @@ private fun SimpleStackedBarChart(
                 val segH = h * (v / maxVal)
                 if (segH > 0f) {
                     drawRect(barColors.getOrElse(si) { Color.Gray }, topLeft = Offset(left, bottom - segH), size = Size(barW, segH))
-                    // white divider line between segments
-                    if (si > 0) {
-                        drawContext.canvas.nativeCanvas.drawLine(left, bottom, left + barW, bottom, dividerPaint)
-                    }
+                    // white divider between segments
+                    if (si > 0) drawLine(Color.White, Offset(left, bottom), Offset(left + barW, bottom), strokeWidth = 2f)
                     // value label centered inside segment
                     if (segH > 38f && v > 0f) {
-                        val ty = bottom - segH / 2f + valuePaint.textSize / 3f
-                        drawContext.canvas.nativeCanvas.drawText(v.toInt().toString(), cx, ty, valuePaint)
+                        val measured = measurer.measure(v.toInt().toString(), valueStyle)
+                        drawText(measured, topLeft = Offset(cx - measured.size.width / 2f, bottom - segH / 2f - measured.size.height / 2f))
                     }
                 }
                 bottom -= segH
             }
-            drawContext.canvas.nativeCanvas.drawText(groupLabels.getOrElse(gi) { "" }, cx, h + 40f, labelPaint)
+            // axis label
+            val lMeasured = measurer.measure(groupLabels.getOrElse(gi) { "" }, labelStyle)
+            drawText(lMeasured, topLeft = Offset(cx - lMeasured.size.width / 2f, h + 8f))
         }
     }
 }
@@ -555,30 +532,14 @@ private fun SimpleDonutChart(
     colors: List<Color>,
     modifier: Modifier = Modifier
 ) {
-    val total = values.sum().takeIf { it > 0f } ?: 1f
+    val total    = values.sum().takeIf { it > 0f } ?: 1f
+    val measurer = rememberTextMeasurer()
+    val pctStyle   = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     Canvas(modifier = modifier) {
         val stroke     = size.minDimension * 0.30f
         val radius     = (size.minDimension - stroke) / 2f
         val center     = Offset(size.width / 2f, size.height / 2f)
         var startAngle = -90f
-
-        val pctPaint = android.graphics.Paint().apply {
-            color          = android.graphics.Color.WHITE
-            textSize       = stroke * 0.36f
-            textAlign      = android.graphics.Paint.Align.CENTER
-            isFakeBoldText = true
-        }
-        val totalPaint = android.graphics.Paint().apply {
-            color          = android.graphics.Color.DKGRAY
-            textSize       = stroke * 0.48f
-            textAlign      = android.graphics.Paint.Align.CENTER
-            isFakeBoldText = true
-        }
-        val totalLabelPaint = android.graphics.Paint().apply {
-            color     = android.graphics.Color.GRAY
-            textSize  = stroke * 0.28f
-            textAlign = android.graphics.Paint.Align.CENTER
-        }
 
         values.forEachIndexed { i, v ->
             val sweep    = 360f * (v / total)
@@ -594,28 +555,16 @@ private fun SimpleDonutChart(
             )
             // percentage label on arc midpoint
             if (sweep > 18f && v > 0f) {
-                val rad = Math.toRadians(midAngle.toDouble())
-                val tx  = center.x + (radius * Math.cos(rad)).toFloat()
-                val ty  = center.y + (radius * Math.sin(rad)).toFloat() + pctPaint.textSize / 3f
-                val pct = (v / total * 100).toInt()
-                drawContext.canvas.nativeCanvas.drawText("$pct%", tx, ty, pctPaint)
+                val rad      = Math.toRadians(midAngle.toDouble())
+                val tx       = center.x + (radius * Math.cos(rad)).toFloat()
+                val ty       = center.y + (radius * Math.sin(rad)).toFloat()
+                val pct      = (v / total * 100).toInt()
+                val measured = measurer.measure("$pct%", pctStyle)
+                drawText(measured, topLeft = Offset(tx - measured.size.width / 2f, ty - measured.size.height / 2f))
             }
             startAngle += sweep
         }
 
-        // Total count in center hole
-        drawContext.canvas.nativeCanvas.drawText(
-            total.toInt().toString(),
-            center.x,
-            center.y + totalPaint.textSize / 3f,
-            totalPaint
-        )
-        drawContext.canvas.nativeCanvas.drawText(
-            "total",
-            center.x,
-            center.y + totalPaint.textSize / 3f + totalLabelPaint.textSize + 2f,
-            totalLabelPaint
-        )
     }
 }
 
@@ -627,20 +576,20 @@ private fun LegendDot(color: Color, label: String) {
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(12.dp)
                 .background(color, CircleShape)
         )
-        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp)
+        Text(label, fontSize = 12.sp)
     }
 }
 
 private fun damageTypeChartColors(types: List<String>): List<Color> {
     val palette = listOf(
-        Color(0xFFEF4444), // red       — Pothole
-        Color(0xFF3B82F6), // blue      — Alligator Crack
-        Color(0xFF10B981), // green     — Longitudinal Crack
-        Color(0xFFF59E0B), // amber     — Transverse Crack
-        Color(0xFF8B5CF6)  // purple    — Other
+        Color(0xFF606C38), // Pothole
+        Color(0xFF283618), // Alligator Crack
+        Color(0xFFB5A86A), // Longitudinal Crack
+        Color(0xFFDDA15E), // Transverse Crack
+        Color(0xFFBC6C25)  // Other
     )
     return types.mapIndexed { i, _ -> palette[i % palette.size] }
 }
