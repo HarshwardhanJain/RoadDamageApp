@@ -216,7 +216,8 @@ fun AdminReportScreen(
             initialMs = state.fromMs,
             onConfirm = { ms ->
                 showFromPicker = false
-                viewModel.setDateRange(ms, state.toMs)
+                val newTo = if (state.toMs < ms) ms else state.toMs
+                viewModel.setDateRange(ms, newTo)
             },
             onDismiss = { showFromPicker = false }
         )
@@ -226,7 +227,8 @@ fun AdminReportScreen(
             initialMs = state.toMs,
             onConfirm = { ms ->
                 showToPicker = false
-                viewModel.setDateRange(state.fromMs, ms)
+                val clampedMs = if (ms < state.fromMs) state.fromMs else ms
+                viewModel.setDateRange(state.fromMs, clampedMs)
             },
             onDismiss = { showToPicker = false }
         )

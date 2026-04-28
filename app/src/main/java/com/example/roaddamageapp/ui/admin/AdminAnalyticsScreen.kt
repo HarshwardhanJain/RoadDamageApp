@@ -53,7 +53,7 @@ internal fun presetToDateRange(preset: String): Pair<Long, Long> {
         "DAY"   -> { cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0); cal.timeInMillis }
         "WEEK"  -> { cal.set(Calendar.DAY_OF_WEEK, cal.firstDayOfWeek); cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0); cal.timeInMillis }
         "MONTH" -> { cal.set(Calendar.DAY_OF_MONTH, 1); cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0); cal.timeInMillis }
-        "YEAR"  -> { cal.set(Calendar.DAY_OF_YEAR, 1); cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0); cal.timeInMillis }
+        "YEAR"  -> { cal.set(Calendar.MONTH, Calendar.JANUARY); cal.set(Calendar.DAY_OF_MONTH, 1); cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0); cal.timeInMillis }
         else    -> now - 30 * 86_400_000L
     }
     return from to now
@@ -266,7 +266,8 @@ fun AdminAnalyticsScreen(
             initialMs = state.fromMs,
             onConfirm = { ms ->
                 showFromPicker = false
-                viewModel.setDateRange(ms, state.toMs)
+                val newTo = if (state.toMs < ms) ms else state.toMs
+                viewModel.setDateRange(ms, newTo)
             },
             onDismiss = { showFromPicker = false }
         )
@@ -276,7 +277,8 @@ fun AdminAnalyticsScreen(
             initialMs = state.toMs,
             onConfirm = { ms ->
                 showToPicker = false
-                viewModel.setDateRange(state.fromMs, ms)
+                val clampedMs = if (ms < state.fromMs) state.fromMs else ms
+                viewModel.setDateRange(state.fromMs, clampedMs)
             },
             onDismiss = { showToPicker = false }
         )
@@ -459,7 +461,7 @@ private fun SimpleBarChart(
 ) {
     val maxVal      = values.maxOrNull()?.takeIf { it > 0f } ?: 1f
     val measurer    = rememberTextMeasurer()
-    val valueStyle  = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    val valueStyle  = TextStyle(color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     val labelStyle  = TextStyle(color = Color.Gray,  fontSize = 11.sp)
     Canvas(modifier = modifier.padding(bottom = 24.dp, start = 4.dp, end = 4.dp, top = 8.dp)) {
         val w = size.width
@@ -493,7 +495,7 @@ private fun SimpleStackedBarChart(
 ) {
     val maxVal     = groups.map { it.sum() }.maxOrNull()?.takeIf { it > 0f } ?: 1f
     val measurer   = rememberTextMeasurer()
-    val valueStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    val valueStyle = TextStyle(color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     val labelStyle = TextStyle(color = Color.Gray,  fontSize = 11.sp)
     Canvas(modifier = modifier.padding(bottom = 24.dp, start = 4.dp, end = 4.dp, top = 8.dp)) {
         val w = size.width
