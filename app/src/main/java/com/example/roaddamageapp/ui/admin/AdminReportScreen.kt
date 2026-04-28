@@ -2,6 +2,7 @@ package com.example.roaddamageapp.ui.admin
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -159,47 +160,54 @@ fun AdminReportScreen(
                 )
             }
 
-            // Generate button
-            Button(
-                onClick  = { viewModel.generateReport() },
-                enabled  = !state.loading && !state.exportLoading,
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier            = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (state.loading) {
-                    CircularProgressIndicator(
-                        modifier    = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color       = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Generating…")
-                } else {
-                    Text("Generate Insights")
-                }
-            }
-
-            // Export button — only shown after a successful generate
-            if (state.reportReady) {
+                // Generate button
                 Button(
-                    onClick  = { viewModel.exportReport("pdf") },
+                    onClick  = { viewModel.generateReport() },
                     enabled  = !state.loading && !state.exportLoading,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape    = RoundedCornerShape(8.dp)
                 ) {
-                    if (state.exportLoading) {
+                    if (state.loading) {
                         CircularProgressIndicator(
                             modifier    = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
                             color       = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Exporting…")
+                        Text("Generating…")
                     } else {
-                        Text("Export PDF")
+                        Text("Generate Insights", fontSize = 15.sp)
+                    }
+                }
+
+                // Export button — only shown after a successful generate
+                if (state.reportReady) {
+                    Button(
+                        onClick  = { viewModel.exportReport("pdf") },
+                        enabled  = !state.loading && !state.exportLoading,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape    = RoundedCornerShape(8.dp)
+                    ) {
+                        if (state.exportLoading) {
+                            CircularProgressIndicator(
+                                modifier    = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color       = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Exporting…")
+                        } else {
+                            Text("Export PDF", fontSize = 15.sp)
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 

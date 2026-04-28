@@ -163,7 +163,7 @@ fun AdminUsersScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.error!!, color = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = { viewModel.loadUsers() }) { Text("Retry") }
+                        Button(onClick = { viewModel.loadUsers() }, shape = RoundedCornerShape(8.dp)) { Text("Retry") }
                     }
                 }
 
@@ -264,7 +264,8 @@ private fun UserCard(
             confirmButton    = {
                 Button(
                     onClick = { onMakeAdmin(); showMakeAdminDialog = false },
-                    colors  = ButtonDefaults.buttonColors(containerColor = ColorMakeAdmin)
+                    colors  = ButtonDefaults.buttonColors(containerColor = ColorMakeAdmin),
+                    shape   = RoundedCornerShape(8.dp)
                 ) { Text("Promote") }
             },
             dismissButton    = {
@@ -283,7 +284,8 @@ private fun UserCard(
             confirmButton    = {
                 Button(
                     onClick = { onRemoveAdmin(); showRemoveAdminDialog = false },
-                    colors  = ButtonDefaults.buttonColors(containerColor = ColorRemove)
+                    colors  = ButtonDefaults.buttonColors(containerColor = ColorRemove),
+                    shape   = RoundedCornerShape(8.dp)
                 ) { Text("Confirm") }
             },
             dismissButton    = {
@@ -379,7 +381,8 @@ private fun UserCard(
                     // Unban — green
                     Button(
                         onClick = onUnban,
-                        colors  = ButtonDefaults.buttonColors(containerColor = ColorUnban)
+                        colors  = ButtonDefaults.buttonColors(containerColor = ColorUnban),
+                        shape   = RoundedCornerShape(8.dp)
                     ) { Text("Unban", color = Color.White) }
                 } else {
                     // Row 1: Role-change button (super_admin only) — full width so it never overflows
@@ -388,13 +391,15 @@ private fun UserCard(
                             Button(
                                 onClick  = { showRemoveAdminDialog = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors   = ButtonDefaults.buttonColors(containerColor = ColorRemove)
+                                colors   = ButtonDefaults.buttonColors(containerColor = ColorRemove),
+                                shape    = RoundedCornerShape(8.dp)
                             ) { Text("Remove Admin", color = Color.White) }
                         } else {
                             Button(
                                 onClick  = { showMakeAdminDialog = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors   = ButtonDefaults.buttonColors(containerColor = ColorMakeAdmin)
+                                colors   = ButtonDefaults.buttonColors(containerColor = ColorMakeAdmin),
+                                shape    = RoundedCornerShape(8.dp)
                             ) { Text("Make Admin", color = Color.White) }
                         }
                         Spacer(Modifier.height(6.dp))
@@ -411,13 +416,15 @@ private fun UserCard(
                                 onClick  = { showWarnDialog = true },
                                 modifier = Modifier.weight(1f),
                                 border   = BorderStroke(1.dp, ColorWarn),
-                                colors   = ButtonDefaults.outlinedButtonColors(contentColor = ColorWarn)
+                                colors   = ButtonDefaults.outlinedButtonColors(contentColor = ColorWarn),
+                                shape    = RoundedCornerShape(8.dp)
                             ) { Text("Warn") }
                             // Ban — red
                             Button(
                                 onClick  = { showBanDialog = true },
                                 modifier = Modifier.weight(1f),
-                                colors   = ButtonDefaults.buttonColors(containerColor = ColorBan)
+                                colors   = ButtonDefaults.buttonColors(containerColor = ColorBan),
+                                shape    = RoundedCornerShape(8.dp)
                             ) { Text("Ban", color = Color.White) }
                         }
                     }
@@ -486,7 +493,8 @@ private fun BanDialog(
                     }
                 },
                 enabled  = reason.isNotBlank() && (isPermanent || selectedDays != null),
-                colors   = ButtonDefaults.buttonColors(containerColor = ColorBan)
+                colors   = ButtonDefaults.buttonColors(containerColor = ColorBan),
+                shape    = RoundedCornerShape(8.dp)
             ) { Text("Confirm", color = Color.White) }
         },
         dismissButton = {
@@ -519,7 +527,8 @@ private fun ReasonDialog(
             Button(
                 onClick  = { if (reason.isNotBlank()) onConfirm(reason) },
                 enabled  = reason.isNotBlank(),
-                colors   = ButtonDefaults.buttonColors(containerColor = ColorWarn)
+                colors   = ButtonDefaults.buttonColors(containerColor = ColorWarn),
+                shape    = RoundedCornerShape(8.dp)
             ) { Text("Confirm", color = Color.White) }
         },
         dismissButton = {

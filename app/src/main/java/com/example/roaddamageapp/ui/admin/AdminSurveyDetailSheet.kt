@@ -315,7 +315,7 @@ private fun SurveyVideosSheet(
                         modifier         = Modifier.fillMaxWidth().height(120.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        LottieAnimation(composition, { progress }, modifier = Modifier.size(80.dp))
+                        LottieAnimation(composition, { progress }, modifier = Modifier.size(170.dp))
                     }
                 }
                 videosState.error != null -> {
@@ -382,7 +382,7 @@ private fun SurveyAnalyzedVideosSheet(
                         modifier         = Modifier.fillMaxWidth().height(120.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        LottieAnimation(composition, { progress }, modifier = Modifier.size(80.dp))
+                        LottieAnimation(composition, { progress }, modifier = Modifier.size(170.dp))
                     }
                 }
                 videosState.error != null -> {

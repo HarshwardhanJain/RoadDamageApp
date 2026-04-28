@@ -460,7 +460,7 @@ fun ProfileScreen(
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.outline,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline,
@@ -496,7 +496,7 @@ fun ProfileScreen(
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(8.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BrandBlue,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline,
@@ -541,7 +541,7 @@ fun ProfileScreen(
                 onClick = { viewModel.save(firstName, lastName, phone) },
                 enabled = hasChanges && !isLoading,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
             ) {
                 if (isLoading) {
@@ -561,7 +561,7 @@ fun ProfileScreen(
             Button(
                 onClick = { viewModel.logout() },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = errorColor)
             ) {
                 Text("Logout", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
@@ -573,7 +573,7 @@ fun ProfileScreen(
             Button(
                 onClick = { showDeleteDialog = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                 border = androidx.compose.foundation.BorderStroke(1.dp, errorColor.copy(alpha = 0.6f))
             ) {
@@ -628,7 +628,7 @@ private fun ProfileTextField(
         },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = BrandBlue,

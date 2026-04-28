@@ -161,7 +161,7 @@ fun CitizenMapScreen(
                 val composition by rememberLottieComposition(LottieCompositionSpec.Asset("Loading_Animation.json"))
                 val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    LottieAnimation(composition, { progress }, modifier = Modifier.size(180.dp))
+                    LottieAnimation(composition, { progress }, modifier = Modifier.size(170.dp))
                 }
             } else {
                 // Default center: user location first, then first complaint/survey, then Delhi

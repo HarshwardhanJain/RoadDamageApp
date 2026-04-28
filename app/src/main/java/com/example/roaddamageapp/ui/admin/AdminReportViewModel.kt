@@ -104,10 +104,7 @@ class AdminReportViewModel @Inject constructor(
                 val mimeType  = "application/pdf"
                 val extension = "pdf"
                 val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.getDefault()).format(Date())
-                val userName  = (userSession.userFirstName.ifBlank { userSession.userName })
-                    .replace(" ", "_")
-                    .ifBlank { "Admin" }
-                val fileName  = "RoadDamageReport_${userName}_$timestamp.$extension"
+                val fileName  = "RoadDamageReport_$timestamp.$extension"
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {

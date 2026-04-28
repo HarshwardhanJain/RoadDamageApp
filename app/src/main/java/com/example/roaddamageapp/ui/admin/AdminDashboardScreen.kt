@@ -37,14 +37,14 @@ private val TealContainer     = Color(0xFFCCEAE4)
 private val RedContainer      = Color(0xFFFFE4E6)
 
 private val damageTypeColors = mapOf(
-    "POTHOLE"            to Color(0xFFEF4444),  // red
-    "ALLIGATOR_CRACK"    to Color(0xFFF59E0B),  // amber
-    "ALLIGATOR_CRACKING" to Color(0xFFF59E0B),  // amber (alias)
-    "LONGITUDINAL_CRACK" to Color(0xFFF97316),  // orange
-    "LONGITUDINAL"       to Color(0xFFF97316),  // orange (alias)
-    "TRANSVERSE_CRACK"   to Color(0xFFEAB308),  // yellow
-    "TRANSVERSE"         to Color(0xFFEAB308),  // yellow (alias)
-    "OTHER"              to Color(0xFF94A3B8),  // muted slate
+    "POTHOLE"            to Color(0xFF606C38),
+    "ALLIGATOR_CRACK"    to Color(0xFF283618),
+    "ALLIGATOR_CRACKING" to Color(0xFF283618),
+    "LONGITUDINAL_CRACK" to Color(0xFFB5A86A),
+    "LONGITUDINAL"       to Color(0xFFB5A86A),
+    "TRANSVERSE_CRACK"   to Color(0xFFDDA15E),
+    "TRANSVERSE"         to Color(0xFFDDA15E),
+    "OTHER"              to Color(0xFFBC6C25),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -266,13 +266,13 @@ fun AdminDashboardScreen(
                     ) {
                         Text(
                             "Damage Type Breakdown",
-                            style      = MaterialTheme.typography.titleMedium,
+                            fontSize   = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color      = Color.Black
                         )
 
                         // Filter tabs
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("ALL", "APPROVED", "REJECTED").forEach { tab ->
                                 FilterChip(
                                     selected = damageTab == tab,
@@ -284,64 +284,40 @@ fun AdminDashboardScreen(
                         }
 
                         // Complaints section
-                        Row(
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                painter            = painterResource(R.drawable.camera),
-                                contentDescription = null,
-                                modifier           = Modifier.size(14.dp),
-                                tint               = Color.Black
-                            )
-                            Text(
-                                "Complaints (AI detected)",
-                                style      = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color      = Color.Black
-                            )
-                        }
-                        if (fromComplaints.isEmpty()) {
-                            Text(
-                                "No complaint data for this filter",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.Black
-                            )
-                        } else {
-                            fromComplaints.forEach { (type, count) ->
-                                DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment     = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(painter = painterResource(R.drawable.camera), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
+                                Text("Complaints (AI detected)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                            }
+                            if (fromComplaints.isEmpty()) {
+                                Text("No complaint data for this filter", style = MaterialTheme.typography.labelMedium, color = Color.Black)
+                            } else {
+                                fromComplaints.forEach { (type, count) ->
+                                    DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                                }
                             }
                         }
 
                         HorizontalDivider()
 
                         // Surveys section
-                        Row(
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                painter            = painterResource(R.drawable.video),
-                                contentDescription = null,
-                                modifier           = Modifier.size(14.dp),
-                                tint               = Color.Black
-                            )
-                            Text(
-                                "Surveys (AI detected)",
-                                style      = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color      = Color.Black
-                            )
-                        }
-                        if (fromSurveys.isEmpty()) {
-                            Text(
-                                "No survey detection data for this filter",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.Black
-                            )
-                        } else {
-                            fromSurveys.forEach { (type, count) ->
-                                DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment     = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(painter = painterResource(R.drawable.video), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
+                                Text("Surveys (AI detected)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                            }
+                            if (fromSurveys.isEmpty()) {
+                                Text("No survey detection data for this filter", style = MaterialTheme.typography.labelMedium, color = Color.Black)
+                            } else {
+                                fromSurveys.forEach { (type, count) ->
+                                    DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                                }
                             }
                         }
                     }
@@ -415,7 +391,7 @@ private fun DamageTypeRow(type: String, count: Int, maxCount: Float) {
             type.replace("_", " ")
                 .split(" ")
                 .joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } },
-            style    = MaterialTheme.typography.bodyMedium,
+            fontSize = 12.sp,
             color    = Color.Black,
             modifier = Modifier.width(110.dp),
             maxLines = 1,
@@ -429,11 +405,10 @@ private fun DamageTypeRow(type: String, count: Int, maxCount: Float) {
         )
         Text(
             count.toString(),
-            style      = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color      = Color.Black,
-            modifier   = Modifier.width(24.dp),
-            textAlign  = TextAlign.End
+            fontSize  = 12.sp,
+            color     = Color.Black,
+            modifier  = Modifier.width(24.dp),
+            textAlign = TextAlign.End
         )
     }
 }

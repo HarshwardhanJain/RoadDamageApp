@@ -109,7 +109,7 @@ fun AdminAnalyticsScreen(
                 LottieAnimation(
                     composition = composition,
                     iterations  = LottieConstants.IterateForever,
-                    modifier    = Modifier.size(120.dp).align(Alignment.Center)
+                    modifier    = Modifier.size(170.dp).align(Alignment.Center)
                 )
             } else Column(
                 modifier = Modifier
