@@ -22,6 +22,9 @@ interface SurveyDao {
     @Query("SELECT * FROM courses WHERE createdByUserId = :userId ORDER BY createdAt DESC")
     fun getSurveysByUser(userId: String): Flow<List<SurveyEntity>>
 
+    @Query("SELECT * FROM courses WHERE createdByUserId = :userId ORDER BY createdAt DESC")
+    suspend fun getSurveysOnce(userId: String): List<SurveyEntity>
+
     @Query("SELECT * FROM courses WHERE id = :id")
     suspend fun getById(id: Long): SurveyEntity?
 

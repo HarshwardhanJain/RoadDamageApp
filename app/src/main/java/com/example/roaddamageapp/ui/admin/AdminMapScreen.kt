@@ -46,11 +46,11 @@ private val SURVEY_TRACK_COLOR  = 0xFF43A047.toInt()
 private val USER_LOCATION_COLOR = 0xFF2196F3.toInt()
 
 private fun severityColor(severity: String): Int = when (severity.uppercase()) {
-    "LOW"      -> 0xFFFFEB3B.toInt()
-    "MEDIUM"   -> 0xFFFF9800.toInt()
-    "HIGH"     -> 0xFFF44336.toInt()
-    "CRITICAL" -> 0xFF9C27B0.toInt()
-    else       -> 0xFFFF9800.toInt()
+    "LOW"      -> 0xFFBC6C25.toInt()
+    "MEDIUM"   -> 0xFFDDA15E.toInt()
+    "HIGH"     -> 0xFFB5A86A.toInt()
+    "CRITICAL" -> 0xFF606C38.toInt()
+    else       -> 0xFFDDA15E.toInt()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -364,20 +364,20 @@ private fun AdminMapLegend(modifier: Modifier = Modifier) {
                 label = "Your Location"
             )
             AdminLegendRow(
-                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFFFEB3B), CircleShape)) },
-                label = "Damage: Low (1)"
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFBC6C25), CircleShape)) },
+                label = "Damage: Low"
             )
             AdminLegendRow(
-                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFFF9800), CircleShape)) },
-                label = "Damage: Medium (2–3)"
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFDDA15E), CircleShape)) },
+                label = "Damage: Medium"
             )
             AdminLegendRow(
-                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFF44336), CircleShape)) },
-                label = "Damage: High (4–6)"
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFFB5A86A), CircleShape)) },
+                label = "Damage: High"
             )
             AdminLegendRow(
-                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFF9C27B0), CircleShape)) },
-                label = "Damage: Critical (7+)"
+                indicator = { Box(modifier = Modifier.size(10.dp).background(Color(0xFF606C38), CircleShape)) },
+                label = "Damage: Critical"
             )
         }
     }

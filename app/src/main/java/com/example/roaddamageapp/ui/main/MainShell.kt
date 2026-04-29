@@ -270,13 +270,15 @@ private fun CitizenShell(
     )
 
     fun navigateToSlot(slot: Int) {
-        innerNav.popBackStack() // always pop the detail screen first
-        if (slot != 1) {
-            val route = when (slot) { 0 -> "home"; 3 -> "alerts"; else -> "profile" }
-            innerNav.navigate(route) {
-                popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true; restoreState = true
-            }
+        val route = when (slot) {
+            0    -> "home"
+            1    -> if (currentRoute == "surveys/detail/{courseId}") "surveys" else "complaints"
+            3    -> "alerts"
+            else -> "profile"
+        }
+        innerNav.navigate(route) {
+            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true; restoreState = true
         }
     }
 
@@ -422,13 +424,7 @@ private fun CitizenShell(
             ) { back ->
                 ComplaintDetailScreen(
                     complaintId          = back.arguments!!.getLong("complaintId"),
-                    onBack               = {
-                        innerNav.navigate("complaints") {
-                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onBack               = { innerNav.popBackStack() },
                     onHasChanges         = { hasUnsavedChanges = it },
                     onRegisterSaveAction = { saveActionRef.value = it }
                 )
@@ -443,7 +439,7 @@ private fun CitizenShell(
                         innerNav.navigate("surveys") {
                             popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
-                            restoreState = true
+                            restoreState    = true
                         }
                     }
                 )

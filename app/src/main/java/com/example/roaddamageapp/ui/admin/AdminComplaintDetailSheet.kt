@@ -1,5 +1,6 @@
 package com.example.roaddamageapp.ui.admin
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -317,10 +318,8 @@ fun AdminComplaintDetailSheet(
                     enabled  = !warnState.loading,
                     modifier = Modifier.fillMaxWidth(),
                     shape    = RoundedCornerShape(8.dp),
-                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    border   = ButtonDefaults.outlinedButtonBorder(enabled = !warnState.loading).copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.error)
-                    )
+                    border   = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF59E0B))
                 ) {
                     if (warnState.loading) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -438,7 +437,7 @@ internal fun IssueWarnDialog(
                             onValueChange    = {},
                             readOnly         = true,
                             trailingIcon     = { ExposedDropdownMenuDefaults.TrailingIcon(dropdownExpanded) },
-                            modifier         = Modifier.fillMaxWidth().menuAnchor(),
+                            modifier         = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                             shape            = RoundedCornerShape(10.dp),
                             singleLine       = true
                         )

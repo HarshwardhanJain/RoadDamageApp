@@ -4,13 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.roaddamageapp.data.local.dao.ComplaintDao
 import com.example.roaddamageapp.data.local.dao.SurveyDao
-import com.example.roaddamageapp.data.local.dao.DamageDetectionDao
 import com.example.roaddamageapp.data.local.dao.GpsPointDao
 import com.example.roaddamageapp.data.local.entity.GpsPointEntity
 import com.example.roaddamageapp.data.location.LocationTracker
+import com.example.roaddamageapp.data.model.SurveyDetectionItem
+import com.example.roaddamageapp.data.remote.ApiService
 import com.example.roaddamageapp.util.UserSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +31,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CitizenMapViewModel @Inject constructor(
-    private val damageDao: DamageDetectionDao,
+    private val apiService: ApiService,
     private val complaintDao: ComplaintDao,
     private val courseDao: SurveyDao,
     private val gpsPointDao: GpsPointDao,
@@ -44,15 +47,8 @@ class CitizenMapViewModel @Inject constructor(
 
     private val _severityFilter = MutableStateFlow<String?>(null)
 
-    private val allDetections = damageDao.getDetectionsByUserId(userSession.userId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     val complaints = complaintDao.getComplaintsByUserId(userSession.userId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val detections = combine(allDetections, _severityFilter) { list, filter ->
-        if (filter == null) list else list.filter { it.severity == filter }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // Fully reactive: re-emits whenever courses are added/removed OR GPS points change for any course
     val surveyTracks: StateFlow<List<SurveyTrack>> =
@@ -69,12 +65,43 @@ class CitizenMapViewModel @Inject constructor(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _allDetections = MutableStateFlow<List<SurveyDetectionItem>>(emptyList())
+
+    val detections: StateFlow<List<SurveyDetectionItem>> =
+        combine(_allDetections, _severityFilter) { list, filter ->
+            if (filter == null) list else list.filter { it.severity == filter }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _userLocation = MutableStateFlow<Pair<Double, Double>?>(null)
     val userLocation: StateFlow<Pair<Double, Double>?> = _userLocation.asStateFlow()
 
     private var locationJob: Job? = null
 
-    init { startLocationUpdates() }
+    init {
+        startLocationUpdates()
+        fetchDetections()
+    }
+
+    private fun fetchDetections() {
+        viewModelScope.launch {
+            runCatching {
+                val surveys = courseDao.getSurveysOnce(userSession.userId)
+                val approved = surveys.filter {
+                    it.serverSurveyId != null && it.reviewStatus == "APPROVED"
+                }
+                val results = approved.map { survey ->
+                    async {
+                        runCatching {
+                            apiService.getSurveyDetections(survey.serverSurveyId!!)
+                                .detections
+                                .filter { it.latitude != 0.0 || it.longitude != 0.0 }
+                        }.getOrDefault(emptyList())
+                    }
+                }.awaitAll().flatten()
+                _allDetections.value = results
+            }
+        }
+    }
 
     private fun startLocationUpdates() {
         locationJob?.cancel()

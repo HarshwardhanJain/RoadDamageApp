@@ -1,6 +1,7 @@
 package com.example.roaddamageapp.ui.admin
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -322,10 +323,8 @@ fun AdminSurveyDetailSheet(
                     enabled  = !warnState.loading,
                     modifier = Modifier.fillMaxWidth(),
                     shape    = RoundedCornerShape(8.dp),
-                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    border   = ButtonDefaults.outlinedButtonBorder(enabled = !warnState.loading).copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.error)
-                    )
+                    border   = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF59E0B))
                 ) {
                     if (warnState.loading) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)

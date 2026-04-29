@@ -35,7 +35,7 @@ import com.example.roaddamageapp.R
 import com.example.roaddamageapp.ui.citizen.map.CitizenMapViewModel.SurveyTrack
 import com.example.roaddamageapp.ui.components.CenteredInfoWindow
 import com.example.roaddamageapp.data.local.entity.ComplaintEntity
-import com.example.roaddamageapp.data.local.entity.DamageDetectionEntity
+import com.example.roaddamageapp.data.model.SurveyDetectionItem
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -51,6 +51,14 @@ import java.io.File
 private val COMPLAINT_COLOR     = 0xFF00838F.toInt()  // teal — distinct from damage severity colors
 private val SURVEY_TRACK_COLOR  = 0xFF43A047.toInt()  // green
 private val USER_LOCATION_COLOR = 0xFF2196F3.toInt()  // blue
+
+private fun severityColor(severity: String): Int = when (severity.uppercase()) {
+    "LOW"      -> 0xFFBC6C25.toInt()
+    "MEDIUM"   -> 0xFFDDA15E.toInt()
+    "HIGH"     -> 0xFFB5A86A.toInt()
+    "CRITICAL" -> 0xFF606C38.toInt()
+    else       -> 0xFFDDA15E.toInt()
+}
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -213,7 +221,7 @@ fun CitizenMapScreen(
 private fun OsmDroidMap(
     modifier: Modifier,
     defaultCenter: Pair<Double, Double>,
-    detections: List<DamageDetectionEntity>,
+    detections: List<SurveyDetectionItem>,
     complaints: List<ComplaintEntity>,
     surveyTracks: List<SurveyTrack>,
     userLocation: Pair<Double, Double>?,
@@ -265,6 +273,22 @@ private fun OsmDroidMap(
                 }
             }
 
+            // Damage detection markers — severity-colored dots from survey results
+            detections
+                .filter { it.latitude != 0.0 || it.longitude != 0.0 }
+                .forEach { d ->
+                    val sev = d.severity ?: "MEDIUM"
+                    val marker = Marker(mapView).apply {
+                        position   = GeoPoint(d.latitude, d.longitude)
+                        title      = d.damageType
+                        snippet    = "$sev · ${"%.0f".format(d.confidence * 100)}%"
+                        infoWindow = CenteredInfoWindow(mapView)
+                        icon       = circleDrawable(context, severityColor(sev), 12)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    }
+                    mapView.overlays.add(marker)
+                }
+
             // Complaint markers — orange dots
             complaints
                 .filter { it.latitude != 0.0 || it.longitude != 0.0 }
@@ -308,6 +332,10 @@ private fun MapLegend(modifier: Modifier = Modifier) {
             LegendRow(indicator = { ComplaintDot() }, label = "Complaint")
             LegendRow(indicator = { SurveyLine() },  label = "Survey Track")
             LegendRow(indicator = { UserDot() },     label = "Your Location")
+            LegendRow(indicator = { Box(Modifier.size(10.dp).background(Color(0xFFBC6C25), CircleShape)) }, label = "Damage: Low")
+            LegendRow(indicator = { Box(Modifier.size(10.dp).background(Color(0xFFDDA15E), CircleShape)) }, label = "Damage: Medium")
+            LegendRow(indicator = { Box(Modifier.size(10.dp).background(Color(0xFFB5A86A), CircleShape)) }, label = "Damage: High")
+            LegendRow(indicator = { Box(Modifier.size(10.dp).background(Color(0xFF606C38), CircleShape)) }, label = "Damage: Critical")
         }
     }
 }
