@@ -290,7 +290,7 @@ fun AdminDashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(painter = painterResource(R.drawable.camera), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
-                                Text("Complaints (AI detected)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                                Text("Complaints (AI detected)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
                             }
                             if (fromComplaints.isEmpty()) {
                                 Text("No complaint data for this filter", style = MaterialTheme.typography.labelMedium, color = Color.Black)
@@ -310,7 +310,7 @@ fun AdminDashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(painter = painterResource(R.drawable.video), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
-                                Text("Surveys (AI detected)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                                Text("Surveys (AI detected)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
                             }
                             if (fromSurveys.isEmpty()) {
                                 Text("No survey detection data for this filter", style = MaterialTheme.typography.labelMedium, color = Color.Black)
@@ -391,7 +391,7 @@ private fun DamageTypeRow(type: String, count: Int, maxCount: Float) {
             type.replace("_", " ")
                 .split(" ")
                 .joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } },
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color    = Color.Black,
             modifier = Modifier.width(110.dp),
             maxLines = 1,
@@ -399,13 +399,13 @@ private fun DamageTypeRow(type: String, count: Int, maxCount: Float) {
         )
         LinearProgressIndicator(
             progress   = { count.toFloat() / maxCount },
-            modifier   = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)),
+            modifier   = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)),
             color      = dotColor,
             trackColor = dotColor.copy(alpha = 0.15f)
         )
         Text(
             count.toString(),
-            fontSize  = 12.sp,
+            fontSize  = 13.sp,
             color     = Color.Black,
             modifier  = Modifier.width(24.dp),
             textAlign = TextAlign.End
