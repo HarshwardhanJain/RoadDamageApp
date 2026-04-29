@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -45,12 +46,44 @@ fun AdminSurveyDetailSheet(
     onDismiss: () -> Unit,
     viewModel: AdminViewModel = hiltViewModel()
 ) {
-    val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val reRunState by viewModel.reRunState.collectAsStateWithLifecycle()
+    val sheetState       = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val reRunState       by viewModel.reRunState.collectAsStateWithLifecycle()
+    val warnState        by viewModel.warnState.collectAsStateWithLifecycle()
+    val warnPreviewState by viewModel.warnPreviewState.collectAsStateWithLifecycle()
+    val submissionsState by viewModel.submissionsState.collectAsStateWithLifecycle()
     var showVideosSheet         by remember { mutableStateOf(false) }
     var showAnalyzedVideosSheet by remember { mutableStateOf(false) }
+    var showWarnDialog          by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) { onDispose { viewModel.clearReRunState() } }
+    val userSubmissions = remember(submissionsState.items, item.submittedBy) {
+        submissionsState.items.filter { it.submittedBy == item.submittedBy }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearReRunState()
+            viewModel.clearWarnState()
+            viewModel.clearWarnPreview()
+        }
+    }
+
+    if (showWarnDialog) {
+        IssueWarnDialog(
+            userSubmissions  = userSubmissions,
+            preSelectedId    = item.id,
+            preSelectedType  = item.type.name,
+            previewLoading   = warnPreviewState.loading,
+            previewMessage   = warnPreviewState.message,
+            previewError     = warnPreviewState.error,
+            onGenerate       = { type, id -> viewModel.generateWarnMessage(type, id) },
+            onDismiss        = { showWarnDialog = false; viewModel.clearWarnPreview() },
+            onConfirm        = { type, id, msg ->
+                viewModel.issueWarn(type, id, msg)
+                showWarnDialog = false
+                viewModel.clearWarnPreview()
+            }
+        )
+    }
 
     if (showVideosSheet) {
         SurveyVideosSheet(
@@ -268,6 +301,37 @@ fun AdminSurveyDetailSheet(
                         }
                         Text("Re-run Detection", fontWeight = FontWeight.Medium)
                     }
+                }
+            }
+
+            // Issue manual warning to citizen
+            HorizontalDivider()
+            when {
+                warnState.success -> Text(
+                    "Warning sent to citizen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                warnState.error != null -> Text(
+                    "Failed to send warning: ${warnState.error}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                else -> OutlinedButton(
+                    onClick  = { showWarnDialog = true },
+                    enabled  = !warnState.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border   = ButtonDefaults.outlinedButtonBorder(enabled = !warnState.loading).copy(
+                        brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.error)
+                    )
+                ) {
+                    if (warnState.loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text("Issue Warning to Citizen", fontWeight = FontWeight.Medium)
                 }
             }
 

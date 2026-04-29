@@ -1,35 +1,42 @@
 package com.example.roaddamageapp.ui.admin
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import com.example.roaddamageapp.ui.theme.BrandBlue
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.roaddamageapp.data.model.AdminSubmissionItem
+import com.example.roaddamageapp.data.model.SubmissionType
+import com.example.roaddamageapp.ui.theme.BrandBlue
+import com.example.roaddamageapp.ui.theme.StatusWarning
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,11 +48,19 @@ fun AdminComplaintDetailSheet(
     onDismiss: () -> Unit,
     viewModel: AdminViewModel = hiltViewModel()
 ) {
-    val detailState by viewModel.complaintDetailState.collectAsStateWithLifecycle()
-    val reRunState  by viewModel.reRunState.collectAsStateWithLifecycle()
-    val sheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val detailState      by viewModel.complaintDetailState.collectAsStateWithLifecycle()
+    val reRunState       by viewModel.reRunState.collectAsStateWithLifecycle()
+    val warnState        by viewModel.warnState.collectAsStateWithLifecycle()
+    val warnPreviewState by viewModel.warnPreviewState.collectAsStateWithLifecycle()
+    val submissionsState by viewModel.submissionsState.collectAsStateWithLifecycle()
+    val sheetState       = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showFullscreenImg        by remember { mutableStateOf(false) }
     var showFullscreenAnnotated  by remember { mutableStateOf(false) }
+    var showWarnDialog           by remember { mutableStateOf(false) }
+
+    val userSubmissions = remember(submissionsState.items, item.submittedBy) {
+        submissionsState.items.filter { it.submittedBy == item.submittedBy }
+    }
 
     LaunchedEffect(item.id) {
         viewModel.loadComplaintDetail(item.id)
@@ -55,7 +70,26 @@ fun AdminComplaintDetailSheet(
         onDispose {
             viewModel.clearComplaintDetail()
             viewModel.clearReRunState()
+            viewModel.clearWarnState()
         }
+    }
+
+    if (showWarnDialog) {
+        IssueWarnDialog(
+            userSubmissions  = userSubmissions,
+            preSelectedId    = item.id,
+            preSelectedType  = item.type.name,
+            previewLoading   = warnPreviewState.loading,
+            previewMessage   = warnPreviewState.message,
+            previewError     = warnPreviewState.error,
+            onGenerate       = { type, id -> viewModel.generateWarnMessage(type, id) },
+            onDismiss        = { showWarnDialog = false; viewModel.clearWarnPreview() },
+            onConfirm        = { type, id, msg ->
+                viewModel.issueWarn(type, id, msg)
+                showWarnDialog = false
+                viewModel.clearWarnPreview()
+            }
+        )
     }
 
     val photoUrl = item.mediaUrl
@@ -265,6 +299,291 @@ fun AdminComplaintDetailSheet(
                 }
             }
 
+            // Issue manual warning to citizen
+            HorizontalDivider()
+            when {
+                warnState.success -> Text(
+                    "Warning sent to citizen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                warnState.error != null -> Text(
+                    "Failed to send warning: ${warnState.error}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                else -> OutlinedButton(
+                    onClick  = { showWarnDialog = true },
+                    enabled  = !warnState.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border   = ButtonDefaults.outlinedButtonBorder(enabled = !warnState.loading).copy(
+                        brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.error)
+                    )
+                ) {
+                    if (warnState.loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text("Issue Warning to Citizen", fontWeight = FontWeight.Medium)
+                }
+            }
+
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun IssueWarnDialog(
+    userSubmissions : List<AdminSubmissionItem>,
+    preSelectedId   : String,
+    preSelectedType : String,
+    previewLoading  : Boolean,
+    previewMessage  : String,
+    previewError    : String?,
+    onGenerate      : (sourceType: String, sourceId: String) -> Unit,
+    onDismiss       : () -> Unit,
+    onConfirm       : (sourceType: String, sourceId: String, message: String) -> Unit
+) {
+    val allItems = remember(userSubmissions, preSelectedId) {
+        userSubmissions.ifEmpty {
+            // fallback: only the current item if submissions haven't loaded yet
+            emptyList()
+        }
+    }
+
+    var selectedItem by remember(preSelectedId, userSubmissions) {
+        mutableStateOf(userSubmissions.firstOrNull { it.id == preSelectedId })
+    }
+    var dropdownExpanded by remember { mutableStateOf(false) }
+    var messageText      by remember(previewMessage) { mutableStateOf(TextFieldValue(previewMessage)) }
+
+    // Keep message in sync when Groq returns a new value
+    LaunchedEffect(previewMessage) {
+        if (previewMessage.isNotBlank()) messageText = TextFieldValue(previewMessage)
+    }
+
+    val canSend = selectedItem != null && messageText.text.isNotBlank()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties       = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier  = Modifier
+                .fillMaxWidth(0.93f)
+                .wrapContentHeight(),
+            shape     = RoundedCornerShape(16.dp),
+            elevation = CardDefaults.cardElevation(8.dp),
+            colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+
+                // ── Header ─────────────────────────────────────────────────
+                Row(
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier         = Modifier
+                            .size(40.dp)
+                            .background(StatusWarning.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector       = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint              = StatusWarning,
+                            modifier          = Modifier.size(22.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            "Issue Official Warning",
+                            fontWeight = FontWeight.Bold,
+                            fontSize   = 17.sp,
+                            color      = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "Citizen will be notified in their alerts",
+                            fontSize = 12.sp,
+                            color    = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // ── Submission selector ────────────────────────────────────
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Reference Submission",
+                        fontSize   = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color      = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ExposedDropdownMenuBox(
+                        expanded        = dropdownExpanded,
+                        onExpandedChange = { dropdownExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value            = selectedItem?.title ?: "Select a submission…",
+                            onValueChange    = {},
+                            readOnly         = true,
+                            trailingIcon     = { ExposedDropdownMenuDefaults.TrailingIcon(dropdownExpanded) },
+                            modifier         = Modifier.fillMaxWidth().menuAnchor(),
+                            shape            = RoundedCornerShape(10.dp),
+                            singleLine       = true
+                        )
+                        ExposedDropdownMenu(
+                            expanded        = dropdownExpanded,
+                            onDismissRequest = { dropdownExpanded = false }
+                        ) {
+                            if (allItems.isEmpty()) {
+                                DropdownMenuItem(
+                                    text    = { Text("No submissions found", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { dropdownExpanded = false }
+                                )
+                            } else {
+                                allItems.forEach { sub ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(sub.title, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                                Text(
+                                                    "${sub.type.name.lowercase().replaceFirstChar { it.uppercase() }}  ·  ${sub.status}",
+                                                    fontSize = 11.sp,
+                                                    color    = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            selectedItem     = sub
+                                            dropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Selected submission detail chip row
+                    selectedItem?.let { sub ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SuggestionChip(
+                                onClick = {},
+                                label   = { Text(sub.type.name, fontSize = 11.sp) },
+                                shape   = RoundedCornerShape(6.dp)
+                            )
+                            SuggestionChip(
+                                onClick = {},
+                                label   = { Text(sub.status, fontSize = 11.sp) },
+                                shape   = RoundedCornerShape(6.dp)
+                            )
+                            sub.damageType?.let { dt ->
+                                SuggestionChip(
+                                    onClick = {},
+                                    label   = { Text(dt, fontSize = 11.sp) },
+                                    shape   = RoundedCornerShape(6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ── Warning message ────────────────────────────────────────
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Warning Message",
+                            fontSize   = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color      = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        // Generate button
+                        FilledTonalButton(
+                            onClick  = {
+                                selectedItem?.let { sub ->
+                                    onGenerate(sub.type.name, sub.id)
+                                }
+                            },
+                            enabled  = selectedItem != null && !previewLoading,
+                            shape    = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            if (previewLoading) {
+                                CircularProgressIndicator(
+                                    modifier    = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Generating…", fontSize = 12.sp)
+                            } else {
+                                Icon(
+                                    imageVector       = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier          = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Generate with AI", fontSize = 12.sp)
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value         = messageText,
+                        onValueChange = { messageText = it },
+                        placeholder   = { Text("Write the warning message or generate with AI…") },
+                        modifier      = Modifier.fillMaxWidth(),
+                        shape         = RoundedCornerShape(10.dp),
+                        minLines      = 4,
+                        maxLines      = 8
+                    )
+
+                    previewError?.let {
+                        Text(
+                            "AI generation failed: $it",
+                            fontSize = 11.sp,
+                            color    = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+
+                // ── Actions ────────────────────────────────────────────────
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape   = RoundedCornerShape(10.dp)
+                    ) { Text("Cancel") }
+
+                    Button(
+                        onClick  = {
+                            selectedItem?.let { sub ->
+                                onConfirm(sub.type.name, sub.id, messageText.text.trim())
+                            }
+                        },
+                        enabled  = canSend,
+                        shape    = RoundedCornerShape(10.dp),
+                        colors   = ButtonDefaults.buttonColors(containerColor = StatusWarning)
+                    ) {
+                        Text("Send Warning", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
     }
 }

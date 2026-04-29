@@ -461,8 +461,8 @@ private fun SimpleBarChart(
 ) {
     val maxVal      = values.maxOrNull()?.takeIf { it > 0f } ?: 1f
     val measurer    = rememberTextMeasurer()
-    val valueStyle  = TextStyle(color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    val labelStyle  = TextStyle(color = Color.Gray,  fontSize = 11.sp)
+    val valueStyle  = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    val labelStyle  = TextStyle(color = Color.Black, fontSize = 11.sp)
     Canvas(modifier = modifier.padding(bottom = 24.dp, start = 4.dp, end = 4.dp, top = 8.dp)) {
         val w = size.width
         val h = size.height
@@ -495,8 +495,8 @@ private fun SimpleStackedBarChart(
 ) {
     val maxVal     = groups.map { it.sum() }.maxOrNull()?.takeIf { it > 0f } ?: 1f
     val measurer   = rememberTextMeasurer()
-    val valueStyle = TextStyle(color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    val labelStyle = TextStyle(color = Color.Gray,  fontSize = 11.sp)
+    val valueStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    val labelStyle = TextStyle(color = Color.Black, fontSize = 11.sp)
     Canvas(modifier = modifier.padding(bottom = 24.dp, start = 4.dp, end = 4.dp, top = 8.dp)) {
         val w = size.width
         val h = size.height

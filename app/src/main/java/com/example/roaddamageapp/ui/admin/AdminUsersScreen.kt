@@ -1,11 +1,15 @@
 package com.example.roaddamageapp.ui.admin
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
@@ -17,11 +21,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roaddamageapp.data.model.AdminUserResponse
 import com.example.roaddamageapp.ui.components.FullScreenLoading
 import com.example.roaddamageapp.ui.theme.BrandBlue
+import com.example.roaddamageapp.ui.theme.StatusError
+import com.example.roaddamageapp.ui.theme.StatusWarning
 
 // Action colors
 private val ColorWarn      = Color(0xFFF59E0B)   // amber
@@ -80,7 +88,7 @@ fun AdminUsersScreen(
             CenterAlignedTopAppBar(
                 title   = { Text("Users", fontWeight = FontWeight.SemiBold) },
                 actions = {
-                    TextButton(onClick = { viewModel.loadUsers() }) { Text("Refresh") }
+                    TextButton(onClick = { viewModel.loadUsers(force = true) }) { Text("Refresh") }
                 }
             )
         },
@@ -355,11 +363,13 @@ private fun UserCard(
             }
 
             Spacer(Modifier.height(6.dp))
-            Text(
-                "Reports: ${user.reportCount}  •  False: ${user.falseReportCount}  •  Warnings: ${user.warningCount}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!isAdminUser) {
+                Text(
+                    "Reports: ${user.reportCount}  •  False: ${user.falseReportCount}  •  Warnings: ${user.warningCount}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             if (user.isBanned) {
                 Spacer(Modifier.height(4.dp))
@@ -405,28 +415,139 @@ private fun UserCard(
                         Spacer(Modifier.height(6.dp))
                     }
 
-                    // Row 2: Warn + Ban — only if current user is allowed to act on this user
                     if (canActOnUser) {
-                        Row(
-                            modifier              = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Warn — amber outlined
-                            OutlinedButton(
-                                onClick  = { showWarnDialog = true },
-                                modifier = Modifier.weight(1f),
-                                border   = BorderStroke(1.dp, ColorWarn),
-                                colors   = ButtonDefaults.outlinedButtonColors(contentColor = ColorWarn),
-                                shape    = RoundedCornerShape(8.dp)
-                            ) { Text("Warn") }
-                            // Ban — red
+                        if (isAdminUser) {
+                            // Admins/super admins: Ban only
                             Button(
                                 onClick  = { showBanDialog = true },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 colors   = ButtonDefaults.buttonColors(containerColor = ColorBan),
                                 shape    = RoundedCornerShape(8.dp)
                             ) { Text("Ban", color = Color.White) }
+                        } else {
+                            // Citizens: Warn + Ban
+                            Row(
+                                modifier              = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick  = { showWarnDialog = true },
+                                    modifier = Modifier.weight(1f),
+                                    border   = BorderStroke(1.dp, ColorWarn),
+                                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = ColorWarn),
+                                    shape    = RoundedCornerShape(8.dp)
+                                ) { Text("Warn") }
+                                Button(
+                                    onClick  = { showBanDialog = true },
+                                    modifier = Modifier.weight(1f),
+                                    colors   = ButtonDefaults.buttonColors(containerColor = ColorBan),
+                                    shape    = RoundedCornerShape(8.dp)
+                                ) { Text("Ban", color = Color.White) }
+                            }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReasonDialog(
+    title: String,
+    reason: String,
+    onReasonChange: (String) -> Unit,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Extract name from "Warn John Doe" → "John Doe"
+    val userName = title.removePrefix("Warn").trim()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties       = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier  = Modifier.fillMaxWidth(0.93f),
+            shape     = RoundedCornerShape(16.dp),
+            elevation = CardDefaults.cardElevation(8.dp),
+            colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier            = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Header
+                Row(
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier         = Modifier
+                            .size(44.dp)
+                            .background(StatusWarning.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector       = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint              = StatusWarning,
+                            modifier          = Modifier.size(24.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            "Issue Warning",
+                            fontWeight = FontWeight.Bold,
+                            fontSize   = 17.sp
+                        )
+                        if (userName.isNotBlank()) {
+                            Text(
+                                "To: $userName",
+                                fontSize = 12.sp,
+                                color    = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Reason field
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Warning Reason",
+                        fontSize   = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color      = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value         = reason,
+                        onValueChange = onReasonChange,
+                        placeholder   = { Text("Describe the reason for this warning…") },
+                        modifier      = Modifier.fillMaxWidth(),
+                        shape         = RoundedCornerShape(10.dp),
+                        minLines      = 3,
+                        maxLines      = 5
+                    )
+                }
+
+                // Actions
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape   = RoundedCornerShape(10.dp)
+                    ) { Text("Cancel") }
+                    Button(
+                        onClick  = { if (reason.isNotBlank()) onConfirm(reason) },
+                        enabled  = reason.isNotBlank(),
+                        shape    = RoundedCornerShape(10.dp),
+                        colors   = ButtonDefaults.buttonColors(containerColor = StatusWarning)
+                    ) {
+                        Text("Issue Warning", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -445,94 +566,137 @@ private fun BanDialog(
     var selectedDays by remember { mutableStateOf<Int?>(null) }
 
     val DURATION_OPTIONS = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days")
+    val canConfirm = reason.isNotBlank() && (isPermanent || selectedDays != null)
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title            = { Text("Ban $userName") },
-        text             = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value         = reason,
-                    onValueChange = { reason = it },
-                    label         = { Text("Reason") },
-                    singleLine    = true,
-                    modifier      = Modifier.fillMaxWidth()
-                )
+        properties       = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier  = Modifier.fillMaxWidth(0.93f),
+            shape     = RoundedCornerShape(16.dp),
+            elevation = CardDefaults.cardElevation(8.dp),
+            colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier            = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Header
                 Row(
-                    modifier              = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment     = Alignment.CenterVertically
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Permanent Ban", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked         = isPermanent,
-                        onCheckedChange = { isPermanent = it; selectedDays = null }
-                    )
-                }
-                if (!isPermanent) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DURATION_OPTIONS.forEach { (days, label) ->
-                            FilterChip(
-                                selected = selectedDays == days,
-                                onClick  = { selectedDays = days },
-                                label    = { Text(label) }
+                    Box(
+                        modifier         = Modifier
+                            .size(44.dp)
+                            .background(StatusError.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector       = Icons.Default.Block,
+                            contentDescription = null,
+                            tint              = StatusError,
+                            modifier          = Modifier.size(24.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            "Ban User",
+                            fontWeight = FontWeight.Bold,
+                            fontSize   = 17.sp
+                        )
+                        if (userName.isNotBlank()) {
+                            Text(
+                                "Account: $userName",
+                                fontSize = 12.sp,
+                                color    = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick  = {
-                    if (reason.isNotBlank()) {
-                        val banUntilMs = if (!isPermanent && selectedDays != null)
-                            System.currentTimeMillis() + selectedDays!! * 86_400_000L
-                        else null
-                        onConfirm(reason, isPermanent, banUntilMs)
-                    }
-                },
-                enabled  = reason.isNotBlank() && (isPermanent || selectedDays != null),
-                colors   = ButtonDefaults.buttonColors(containerColor = ColorBan),
-                shape    = RoundedCornerShape(8.dp)
-            ) { Text("Confirm", color = Color.White) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
-}
 
-@Composable
-private fun ReasonDialog(
-    title: String,
-    reason: String,
-    onReasonChange: (String) -> Unit,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title            = { Text(title) },
-        text             = {
-            OutlinedTextField(
-                value         = reason,
-                onValueChange = onReasonChange,
-                label         = { Text("Reason") },
-                singleLine    = true,
-                modifier      = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick  = { if (reason.isNotBlank()) onConfirm(reason) },
-                enabled  = reason.isNotBlank(),
-                colors   = ButtonDefaults.buttonColors(containerColor = ColorWarn),
-                shape    = RoundedCornerShape(8.dp)
-            ) { Text("Confirm", color = Color.White) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Reason field
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Ban Reason",
+                        fontSize   = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color      = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value         = reason,
+                        onValueChange = { reason = it },
+                        placeholder   = { Text("Describe the reason for banning this user…") },
+                        modifier      = Modifier.fillMaxWidth(),
+                        shape         = RoundedCornerShape(10.dp),
+                        minLines      = 2,
+                        maxLines      = 4
+                    )
+                }
+
+                // Duration
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Text("Permanent Ban", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked         = isPermanent,
+                            onCheckedChange = { isPermanent = it; selectedDays = null },
+                            colors          = SwitchDefaults.colors(checkedThumbColor = StatusError, checkedTrackColor = StatusError.copy(alpha = 0.4f))
+                        )
+                    }
+                    if (!isPermanent) {
+                        Text(
+                            "Ban Duration",
+                            fontSize   = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color      = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DURATION_OPTIONS.forEach { (days, label) ->
+                                FilterChip(
+                                    selected = selectedDays == days,
+                                    onClick  = { selectedDays = days },
+                                    label    = { Text(label, fontSize = 12.sp) },
+                                    shape    = RoundedCornerShape(8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Actions
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape   = RoundedCornerShape(10.dp)
+                    ) { Text("Cancel") }
+                    Button(
+                        onClick = {
+                            if (canConfirm) {
+                                val banUntilMs = if (!isPermanent && selectedDays != null)
+                                    System.currentTimeMillis() + selectedDays!! * 86_400_000L
+                                else null
+                                onConfirm(reason, isPermanent, banUntilMs)
+                            }
+                        },
+                        enabled = canConfirm,
+                        shape   = RoundedCornerShape(10.dp),
+                        colors  = ButtonDefaults.buttonColors(containerColor = StatusError)
+                    ) {
+                        Text("Ban User", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
-    )
+    }
 }

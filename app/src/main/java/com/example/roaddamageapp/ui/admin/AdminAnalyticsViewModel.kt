@@ -50,9 +50,8 @@ class AdminAnalyticsViewModel @Inject constructor(
     private fun granularityFor(fromMs: Long, toMs: Long): String {
         val days = (toMs - fromMs) / 86_400_000L
         return when {
-            days <= 60  -> "day"
-            days <= 180 -> "week"
-            else        -> "month"
+            days <= 60 -> "day"
+            else       -> "month"
         }
     }
 

@@ -144,7 +144,7 @@ fun AdminMapScreen(
                                 LocalContentColor.current
                         )
                     }
-                    IconButton(onClick = { viewModel.loadMapData() }) {
+                    IconButton(onClick = { viewModel.loadMapData(force = true) }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                 }

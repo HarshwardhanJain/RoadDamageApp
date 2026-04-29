@@ -8,6 +8,8 @@ import com.example.roaddamageapp.data.model.AdminUserResponse
 import com.example.roaddamageapp.data.model.BanUserRequest
 import com.example.roaddamageapp.data.model.ComplaintDetailResponse
 import com.example.roaddamageapp.data.model.SubmissionType
+import com.example.roaddamageapp.data.model.IssueWarnRequest
+import com.example.roaddamageapp.data.model.WarnPreviewRequest
 import com.example.roaddamageapp.data.model.WarnUserRequest
 import com.example.roaddamageapp.data.remote.ApiService
 import com.google.gson.Gson
@@ -266,6 +268,53 @@ class AdminViewModel @Inject constructor(
 
     fun clearReRunState() = _reRunState.update { ReRunState() }
 
+    // ── Issue warning ─────────────────────────────────────────────────────────
+
+    data class WarnState(
+        val loading: Boolean = false,
+        val success: Boolean = false,
+        val error: String? = null
+    )
+
+    private val _warnState = MutableStateFlow(WarnState())
+    val warnState: StateFlow<WarnState> = _warnState.asStateFlow()
+
+    fun issueWarn(sourceType: String, sourceId: String, message: String) {
+        viewModelScope.launch {
+            _warnState.update { it.copy(loading = true, error = null, success = false) }
+            runCatching { apiService.adminIssueWarn(IssueWarnRequest(sourceType, sourceId, message)) }
+                .onSuccess {
+                    _warnState.update { it.copy(loading = false, success = true) }
+                    loadUsers(force = true)
+                }
+                .onFailure { e -> _warnState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun clearWarnState() = _warnState.update { WarnState() }
+
+    // ── Warn message preview (Groq) ───────────────────────────────────────────
+
+    data class WarnPreviewState(
+        val loading: Boolean = false,
+        val message: String  = "",
+        val error: String?   = null
+    )
+
+    private val _warnPreviewState = MutableStateFlow(WarnPreviewState())
+    val warnPreviewState: StateFlow<WarnPreviewState> = _warnPreviewState.asStateFlow()
+
+    fun generateWarnMessage(sourceType: String, sourceId: String) {
+        viewModelScope.launch {
+            _warnPreviewState.update { it.copy(loading = true, error = null) }
+            runCatching { apiService.adminPreviewWarnMessage(WarnPreviewRequest(sourceType, sourceId)) }
+                .onSuccess { r -> _warnPreviewState.update { it.copy(loading = false, message = r.message) } }
+                .onFailure { e -> _warnPreviewState.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun clearWarnPreview() = _warnPreviewState.update { WarnPreviewState() }
+
     // ── Complaint detail (for photo loading in detail sheet) ──────────────────
 
     data class ComplaintDetailState(
@@ -328,7 +377,7 @@ class AdminViewModel @Inject constructor(
     fun warnUser(id: String, reason: String) {
         viewModelScope.launch {
             runCatching { apiService.adminWarnUser(id, WarnUserRequest(reason)) }
-                .onSuccess { _usersState.update { it.copy(actionSuccess = "Warning issued") }; loadUsers() }
+                .onSuccess { _usersState.update { it.copy(actionSuccess = "Warning issued") }; loadUsers(force = true) }
                 .onFailure { e -> _usersState.update { it.copy(error = e.message) } }
         }
     }

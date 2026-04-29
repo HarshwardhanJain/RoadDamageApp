@@ -104,7 +104,7 @@ fun AdminSubmissionsScreen(
             CenterAlignedTopAppBar(
                 title   = { Text("Submissions", fontWeight = FontWeight.SemiBold) },
                 actions = {
-                    TextButton(onClick = { viewModel.loadSubmissions() }) { Text("Refresh") }
+                    TextButton(onClick = { viewModel.loadSubmissions(force = true) }) { Text("Refresh") }
                 }
             )
         }

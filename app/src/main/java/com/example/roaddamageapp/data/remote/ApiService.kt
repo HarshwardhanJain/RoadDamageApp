@@ -1,5 +1,6 @@
 package com.example.roaddamageapp.data.remote
 
+import com.example.roaddamageapp.data.model.AlertResponse
 import com.example.roaddamageapp.data.model.AdminComplaintResponse
 import com.example.roaddamageapp.data.model.AdminDetectionsResponse
 import com.example.roaddamageapp.data.model.AdminGpsTrackResponse
@@ -22,6 +23,8 @@ import com.example.roaddamageapp.data.model.UpdateProfileRequest
 import com.example.roaddamageapp.data.model.SignupRequest
 import com.example.roaddamageapp.data.model.SignupResponse
 import com.example.roaddamageapp.data.model.UpdateComplaintStatusRequest
+import com.example.roaddamageapp.data.model.IssueWarnRequest
+import com.example.roaddamageapp.data.model.WarnPreviewRequest
 import com.example.roaddamageapp.data.model.WarnUserRequest
 import com.example.roaddamageapp.data.model.AccountDeletionRequestBody
 import com.example.roaddamageapp.data.model.AnalyticsTimelinePoint
@@ -165,6 +168,12 @@ interface ApiService {
         @Body req: UpdateComplaintStatusRequest
     ): GenericMessageResponse
 
+    @POST("admin/alerts/warn")
+    suspend fun adminIssueWarn(@Body req: IssueWarnRequest): GenericMessageResponse
+
+    @POST("admin/alerts/warn/preview")
+    suspend fun adminPreviewWarnMessage(@Body req: WarnPreviewRequest): GenericMessageResponse
+
     // ── Survey upload ─────────────────────────────────────────────────────────
 
     @GET("surveys/{id}")
@@ -237,4 +246,10 @@ interface ApiService {
     @Streaming
     @POST("admin/reports/export")
     suspend fun adminExportReport(@Body req: ExportRequest): ResponseBody
+
+    @GET("citizen/alerts")
+    suspend fun getCitizenAlerts(): List<AlertResponse>
+
+    @POST("citizen/alerts/{id}/read")
+    suspend fun markAlertRead(@Path("id") id: String): GenericMessageResponse
 }
