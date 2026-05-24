@@ -39,4 +39,10 @@ interface ComplaintDao {
 
     @Query("UPDATE complaints SET retryCount = retryCount + 1, uploadStatus = 'FAILED' WHERE id = :id")
     suspend fun incrementRetry(id: Long)
+
+    @Query("SELECT COUNT(*) FROM complaints WHERE serverComplaintId = :serverId")
+    suspend fun existsByServerId(serverId: String): Int
+
+    @Query("UPDATE complaints SET damageType = :damageType, latitude = :latitude, longitude = :longitude, reviewStatus = :reviewStatus WHERE serverComplaintId = :serverId")
+    suspend fun updateDetailByServerId(serverId: String, damageType: String, latitude: Double, longitude: Double, reviewStatus: String)
 }

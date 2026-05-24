@@ -60,6 +60,7 @@ fun AdminMapScreen(
     onFocusConsumed: () -> Unit = {},
     focusSurveyId: String? = null,
     onSurveyConsumed: () -> Unit = {},
+    resetKey: Int = 0,
     viewModel: AdminMapViewModel = hiltViewModel()
 ) {
     val context      = LocalContext.current
@@ -124,6 +125,19 @@ fun AdminMapScreen(
             }
             onSurveyConsumed()
         }
+    }
+
+    // Reset map to default center/zoom when the user returns to the Map tab without a pending focus
+    LaunchedEffect(resetKey) {
+        if (resetKey == 0) return@LaunchedEffect
+        val center = userLocation
+            ?: state.complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
+                ?.let { it.latitude to it.longitude }
+            ?: state.surveyTracks.firstOrNull { it.points.isNotEmpty() }
+                ?.points?.firstOrNull()?.let { it.lat to it.lng }
+            ?: (28.6139 to 77.2090)
+        mapViewRef?.controller?.animateTo(GeoPoint(center.first, center.second))
+        mapViewRef?.controller?.setZoom(20.23)
     }
 
     Scaffold(

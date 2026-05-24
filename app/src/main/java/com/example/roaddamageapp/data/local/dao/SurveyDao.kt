@@ -42,4 +42,10 @@ interface SurveyDao {
 
     @Query("DELETE FROM courses WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM courses WHERE serverSurveyId = :serverId")
+    suspend fun existsByServerId(serverId: String): Int
+
+    @Query("UPDATE courses SET reviewStatus = :reviewStatus WHERE serverSurveyId = :serverId")
+    suspend fun updateDetailByServerId(serverId: String, reviewStatus: String)
 }

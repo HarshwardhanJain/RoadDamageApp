@@ -61,6 +61,62 @@ class ComplaintViewModel @Inject constructor(
         .getComplaintsByUserId(userSession.userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    init {
+        syncFromServer()
+    }
+
+    fun refresh() = syncFromServer()
+
+    private fun syncFromServer() {
+        viewModelScope.launch {
+            runCatching {
+                val list = apiService.listMyComplaints()
+                list.forEach { item ->
+                    runCatching {
+                        val detail = apiService.getComplaint(item.id)
+                        if (complaintDao.existsByServerId(item.id) == 0) {
+                            complaintDao.insert(
+                                ComplaintEntity(
+                                    userId            = userSession.userId,
+                                    title             = detail.title,
+                                    description       = detail.description ?: "",
+                                    damageType        = detail.damageType,
+                                    latitude          = detail.latitude,
+                                    longitude         = detail.longitude,
+                                    createdAt         = detail.submittedAt,
+                                    uploadStatus      = "SUBMITTED",
+                                    serverComplaintId = detail.id,
+                                    reviewStatus      = detail.status
+                                )
+                            )
+                        } else {
+                            complaintDao.updateDetailByServerId(
+                                serverId     = detail.id,
+                                damageType   = detail.damageType,
+                                latitude     = detail.latitude,
+                                longitude    = detail.longitude,
+                                reviewStatus = detail.status
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private val _serverMediaUrls = MutableStateFlow<Map<String, String?>>(emptyMap())
+    val serverMediaUrls: StateFlow<Map<String, String?>> = _serverMediaUrls.asStateFlow()
+
+    fun fetchServerMediaUrl(serverComplaintId: String) {
+        if (_serverMediaUrls.value.containsKey(serverComplaintId)) return
+        viewModelScope.launch {
+            runCatching {
+                val detail = apiService.getComplaint(serverComplaintId)
+                _serverMediaUrls.update { it + (serverComplaintId to detail.mediaUrl) }
+            }
+        }
+    }
+
     private var fetchJob: Job? = null
 
     fun fetchLocation() {

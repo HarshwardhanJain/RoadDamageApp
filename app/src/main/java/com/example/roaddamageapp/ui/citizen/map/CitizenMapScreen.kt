@@ -70,6 +70,7 @@ fun CitizenMapScreen(
     onFocusConsumed: () -> Unit = {},
     focusSurveyTrackId: Long? = null,
     onSurveyTrackConsumed: () -> Unit = {},
+    resetKey: Int = 0,
     viewModel: CitizenMapViewModel = hiltViewModel()
 ) {
     val context        = LocalContext.current
@@ -128,8 +129,8 @@ fun CitizenMapScreen(
             val track = surveyTracks.find { it.courseId == focusSurveyTrackId }
             val points = track
                 ?.points
-                ?.filter { it.latitude != 0.0 || it.longitude != 0.0 }
-                ?.map { GeoPoint(it.latitude, it.longitude) }
+                ?.filter { it.first != 0.0 || it.second != 0.0 }
+                ?.map { GeoPoint(it.first, it.second) }
             if (!points.isNullOrEmpty()) {
                 val north = points.maxOf { it.latitude }
                 val south = points.minOf { it.latitude }
@@ -149,6 +150,18 @@ fun CitizenMapScreen(
         }
     }
 
+    // Reset map to default center/zoom when the user returns to Home without a pending focus
+    LaunchedEffect(resetKey) {
+        if (resetKey == 0) return@LaunchedEffect
+        val center = userLocation
+            ?: complaints.firstOrNull { it.latitude != 0.0 || it.longitude != 0.0 }
+                ?.let { it.latitude to it.longitude }
+            ?: surveyTracks.firstOrNull { it.points.isNotEmpty() }?.points?.firstOrNull()
+            ?: (28.6139 to 77.2090)
+        mapViewRef?.controller?.animateTo(GeoPoint(center.first, center.second))
+        mapViewRef?.controller?.setZoom(20.23)
+    }
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -157,6 +170,9 @@ fun CitizenMapScreen(
                     if (onBack != null) {
                         TextButton(onClick = onBack) { Text("Back") }
                     }
+                },
+                actions = {
+                    TextButton(onClick = { viewModel.refresh() }) { Text("Refresh") }
                 }
             )
         }
@@ -178,7 +194,6 @@ fun CitizenMapScreen(
                         ?.let { it.latitude to it.longitude }
                     ?: surveyTracks.firstOrNull { it.points.isNotEmpty() }
                         ?.points?.firstOrNull()
-                        ?.let { it.latitude to it.longitude }
                     ?: (28.6139 to 77.2090) // fallback: New Delhi
 
                 OsmDroidMap(
@@ -258,8 +273,8 @@ private fun OsmDroidMap(
             // Survey tracks — green dashed polylines
             surveyTracks.forEach { track ->
                 val geoPoints = track.points
-                    .filter { it.latitude != 0.0 || it.longitude != 0.0 }
-                    .map { GeoPoint(it.latitude, it.longitude) }
+                    .filter { it.first != 0.0 || it.second != 0.0 }
+                    .map { GeoPoint(it.first, it.second) }
                 if (geoPoints.size >= 2) {
                     val polyline = Polyline(mapView).apply {
                         setPoints(geoPoints)

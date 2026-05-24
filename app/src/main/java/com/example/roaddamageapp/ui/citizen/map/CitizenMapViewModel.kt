@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.roaddamageapp.data.local.dao.ComplaintDao
 import com.example.roaddamageapp.data.local.dao.SurveyDao
 import com.example.roaddamageapp.data.local.dao.GpsPointDao
-import com.example.roaddamageapp.data.local.entity.GpsPointEntity
 import com.example.roaddamageapp.data.location.LocationTracker
 import com.example.roaddamageapp.data.model.SurveyDetectionItem
 import com.example.roaddamageapp.data.remote.ApiService
@@ -42,28 +41,37 @@ class CitizenMapViewModel @Inject constructor(
     data class SurveyTrack(
         val courseId: Long,
         val courseName: String,
-        val points: List<GpsPointEntity>
+        val points: List<Pair<Double, Double>>  // lat to lng
     )
 
     private val _severityFilter = MutableStateFlow<String?>(null)
+    private val _serverGpsTracks = MutableStateFlow<Map<Long, List<Pair<Double, Double>>>>(emptyMap())
 
     val complaints = complaintDao.getComplaintsByUserId(userSession.userId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    // Fully reactive: re-emits whenever courses are added/removed OR GPS points change for any course
+    // Combines local GPS points with server-fetched tracks as fallback
     val surveyTracks: StateFlow<List<SurveyTrack>> =
-        courseDao.getSurveysByUser(userSession.userId)
-            .flatMapLatest { courses ->
-                if (courses.isEmpty()) flowOf(emptyList())
-                else combine(
-                    courses.map { course ->
-                        gpsPointDao.observePointsForCourse(course.id).map { points ->
-                            SurveyTrack(course.id, course.name, points)
+        combine(
+            courseDao.getSurveysByUser(userSession.userId)
+                .flatMapLatest { courses ->
+                    if (courses.isEmpty()) flowOf(emptyList())
+                    else combine(
+                        courses.map { course ->
+                            gpsPointDao.observePointsForCourse(course.id).map { points ->
+                                course to points.map { it.latitude to it.longitude }
+                            }
                         }
-                    }
-                ) { it.toList() }
+                    ) { it.toList() }
+                },
+            _serverGpsTracks
+        ) { localTracks, serverMap ->
+            localTracks.map { (course, localPoints) ->
+                val points = localPoints.ifEmpty { serverMap[course.id] ?: emptyList() }
+                SurveyTrack(course.id, course.name, points)
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _allDetections = MutableStateFlow<List<SurveyDetectionItem>>(emptyList())
 
@@ -80,6 +88,31 @@ class CitizenMapViewModel @Inject constructor(
     init {
         startLocationUpdates()
         fetchDetections()
+        fetchServerGpsTracks()
+    }
+
+    private fun fetchServerGpsTracks() {
+        viewModelScope.launch {
+            runCatching {
+                val courses = courseDao.getSurveysOnce(userSession.userId)
+                courses.filter { it.serverSurveyId != null }.forEach { course ->
+                    runCatching {
+                        val localEmpty = gpsPointDao.observePointsForCourse(course.id)
+                            .map { it.isEmpty() }
+                            .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+                            .value
+                        if (localEmpty) {
+                            val response = apiService.getSurveyGpsTrack(course.serverSurveyId!!)
+                            if (response.points.isNotEmpty()) {
+                                _serverGpsTracks.update {
+                                    it + (course.id to response.points.map { p -> p.lat to p.lng })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun fetchDetections() {
@@ -112,6 +145,11 @@ class CitizenMapViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun refresh() {
+        fetchDetections()
+        fetchServerGpsTracks()
     }
 
     /** Call on screen resume so the map gets a fresh fix if GPS was off at launch. */

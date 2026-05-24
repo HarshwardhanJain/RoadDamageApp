@@ -47,6 +47,43 @@ class SurveyViewModel @Inject constructor(
     val courses: StateFlow<List<SurveyEntity>> = courseDao.getSurveysByUser(userSession.userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    init {
+        syncFromServer()
+    }
+
+    fun refresh() = syncFromServer()
+
+    private fun syncFromServer() {
+        viewModelScope.launch {
+            runCatching {
+                val list = apiService.listMySurveys()
+                list.forEach { item ->
+                    runCatching {
+                        val detail = apiService.getSurvey(item.id)
+                        if (courseDao.existsByServerId(item.id) == 0) {
+                            courseDao.insert(
+                                SurveyEntity(
+                                    name            = detail.title,
+                                    description     = detail.description ?: "",
+                                    createdByUserId = userSession.userId,
+                                    createdAt       = detail.submittedAt,
+                                    status          = "COMPLETED",
+                                    serverSurveyId  = detail.id,
+                                    reviewStatus    = detail.status
+                                )
+                            )
+                        } else {
+                            courseDao.updateDetailByServerId(
+                                serverId     = detail.id,
+                                reviewStatus = detail.status
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Maps each courseId to its upload status derived from chunk states:
      * null  → no chunks yet (nothing to show)
@@ -59,6 +96,7 @@ class SurveyViewModel @Inject constructor(
             courseList.associate { course ->
                 val chunks = chunksByCourse[course.id] ?: emptyList()
                 course.id to when {
+                    chunks.isEmpty() && course.serverSurveyId != null -> "UPLOADED"
                     chunks.isEmpty() -> null
                     chunks.all { it.uploadStatus == "UPLOADED" } -> "UPLOADED"
                     else -> "UPLOADING"
@@ -67,6 +105,19 @@ class SurveyViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     fun getChunksForCourse(courseId: Long) = videoChunkDao.getChunksForCourse(courseId)
+
+    private val _serverVideoUrls = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
+    val serverVideoUrls: StateFlow<Map<Long, List<String>>> = _serverVideoUrls.asStateFlow()
+
+    fun fetchServerVideoUrls(courseId: Long, serverSurveyId: String) {
+        if (_serverVideoUrls.value.containsKey(courseId)) return
+        viewModelScope.launch {
+            runCatching {
+                val response = apiService.getSurveyVideoUrls(serverSurveyId)
+                _serverVideoUrls.update { it + (courseId to response.urls) }
+            }
+        }
+    }
 
     private val _createState = MutableStateFlow(CreateState())
     val createState: StateFlow<CreateState> = _createState.asStateFlow()
@@ -179,10 +230,11 @@ class SurveyViewModel @Inject constructor(
                     .filter { it.serverSurveyId != null && it.reviewStatus !in listOf("APPROVED", "REJECTED") }
                 if (pending.isEmpty()) break
                 pending.forEach { course ->
+                    val surveyId = course.serverSurveyId ?: return@forEach
                     runCatching {
-                        val remote = apiService.getSurvey(course.serverSurveyId!!)
+                        val remote = apiService.getSurvey(surveyId)
                         if (remote.status != course.reviewStatus) {
-                            courseDao.updateReviewStatus(course.serverSurveyId!!, remote.status)
+                            courseDao.updateReviewStatus(surveyId, remote.status)
                         }
                     }
                 }

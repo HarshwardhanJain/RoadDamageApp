@@ -155,6 +155,12 @@ fun ComplaintListScreen(
                         androidx.compose.material3.TextButton(onClick = onBack) { Text("Back") }
                     }
                 },
+                actions = {
+                    TextButton(onClick = {
+                        viewModel.refresh()
+                        courseViewModel.refresh()
+                    }) { Text("Refresh") }
+                }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

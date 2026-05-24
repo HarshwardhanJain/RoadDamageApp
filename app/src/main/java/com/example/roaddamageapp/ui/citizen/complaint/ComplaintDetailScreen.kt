@@ -48,11 +48,19 @@ fun ComplaintDetailScreen(
 ) {
     val context = LocalContext.current
     val complaints by viewModel.complaints.collectAsStateWithLifecycle()
+    val serverMediaUrls by viewModel.serverMediaUrls.collectAsStateWithLifecycle()
     val complaint = complaints.firstOrNull { it.id == complaintId }
 
     if (complaint == null) {
         FullScreenLoading()
         return
+    }
+
+    // Fetch server photo URL when no local file exists
+    LaunchedEffect(complaint.serverComplaintId, complaint.localMediaPath) {
+        if (complaint.localMediaPath == null && complaint.serverComplaintId != null) {
+            viewModel.fetchServerMediaUrl(complaint.serverComplaintId)
+        }
     }
 
     var showPhotoFullscreen by remember { mutableStateOf(false) }
@@ -139,10 +147,16 @@ fun ComplaintDetailScreen(
                     color = Color.Black
                 )
                 val photoFile = complaint.localMediaPath?.let { File(it) }
-                if (photoFile != null && photoFile.exists()) {
+                val serverUrl = complaint.serverComplaintId?.let { serverMediaUrls[it] }
+                val photoSource: Any? = when {
+                    photoFile != null && photoFile.exists() -> Uri.fromFile(photoFile)
+                    serverUrl != null -> serverUrl
+                    else -> null
+                }
+                if (photoSource != null) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data(Uri.fromFile(photoFile))
+                            .data(photoSource)
                             .crossfade(true)
                             .build(),
                         contentDescription = "Complaint photo",
@@ -168,7 +182,7 @@ fun ComplaintDetailScreen(
                             ) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
-                                        .data(Uri.fromFile(photoFile))
+                                        .data(photoSource)
                                         .crossfade(true)
                                         .build(),
                                     contentDescription = "Complaint photo fullscreen",

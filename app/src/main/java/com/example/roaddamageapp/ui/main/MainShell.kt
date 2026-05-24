@@ -258,6 +258,19 @@ private fun CitizenShell(
     val sheetState = rememberModalBottomSheetState()
     var pendingMapFocus by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var pendingSurveyTrackId by remember { mutableStateOf<Long?>(null) }
+    var mapResetKey by remember { mutableStateOf(0) }
+    var prevRoute by remember { mutableStateOf<String?>(null) }
+
+    // Reset map to default zoom/center when navigating back to Home without a pending focus
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == "home"
+            && prevRoute != null && prevRoute != "home"
+            && pendingMapFocus == null && pendingSurveyTrackId == null
+        ) {
+            mapResetKey++
+        }
+        prevRoute = currentRoute
+    }
 
     // Unsaved-changes guard for detail screens
     var hasUnsavedChanges by remember { mutableStateOf(false) }
@@ -272,13 +285,20 @@ private fun CitizenShell(
     fun navigateToSlot(slot: Int) {
         val route = when (slot) {
             0    -> "home"
-            1    -> if (currentRoute == "surveys/detail/{courseId}") "surveys" else "complaints"
+            1    -> "complaints"   // always land on complaint list, never survey/detail
             3    -> "alerts"
             else -> "profile"
         }
+        // Home (0) and Submissions (1) never save/restore — map re-centres, list shows fresh.
+        // Alerts (3) and Profile (4) preserve scroll/input state across tab switches.
+        val keepState = slot == 3 || slot == 4
         innerNav.navigate(route) {
-            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true; restoreState = true
+            popUpTo(innerNav.graph.findStartDestination().id) {
+                inclusive  = false
+                saveState  = keepState
+            }
+            launchSingleTop = true
+            restoreState    = keepState
         }
     }
 
@@ -424,7 +444,12 @@ private fun CitizenShell(
             ) { back ->
                 ComplaintDetailScreen(
                     complaintId          = back.arguments!!.getLong("complaintId"),
-                    onBack               = { innerNav.popBackStack() },
+                    onBack               = {
+                        innerNav.navigate("complaints") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    },
                     onHasChanges         = { hasUnsavedChanges = it },
                     onRegisterSaveAction = { saveActionRef.value = it }
                 )
@@ -514,7 +539,8 @@ private fun CitizenShell(
                 focusPoint = pendingMapFocus,
                 onFocusConsumed = { pendingMapFocus = null },
                 focusSurveyTrackId = pendingSurveyTrackId,
-                onSurveyTrackConsumed = { pendingSurveyTrackId = null }
+                onSurveyTrackConsumed = { pendingSurveyTrackId = null },
+                resetKey = mapResetKey
             )
         }
 
@@ -819,6 +845,18 @@ private fun StaffShell(
     var pendingAdminSurveyTrackId  by remember { mutableStateOf<String?>(null) }
     var pendingTypeFilter          by remember { mutableStateOf<String?>(null) }
     var pendingStatusFilter        by remember { mutableStateOf<String?>(null) }
+    var adminMapResetKey           by remember { mutableStateOf(0) }
+    var adminPrevRoute             by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == "map"
+            && adminPrevRoute != null && adminPrevRoute != "map"
+            && pendingAdminMapFocus == null && pendingAdminSurveyTrackId == null
+        ) {
+            adminMapResetKey++
+        }
+        adminPrevRoute = currentRoute
+    }
 
     fun navTo(route: String) {
         innerNav.navigate(route) {
@@ -906,6 +944,7 @@ private fun StaffShell(
                 onFocusConsumed   = { pendingAdminMapFocus = null },
                 focusSurveyId     = pendingAdminSurveyTrackId,
                 onSurveyConsumed  = { pendingAdminSurveyTrackId = null },
+                resetKey          = adminMapResetKey,
                 viewModel         = mapViewModel
             )
         }

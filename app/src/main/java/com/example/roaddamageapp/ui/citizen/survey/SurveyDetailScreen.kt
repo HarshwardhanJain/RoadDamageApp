@@ -42,14 +42,25 @@ fun SurveyDetailScreen(
     onBack: () -> Unit,
     viewModel: SurveyViewModel = hiltViewModel()
 ) {
-    val courses by viewModel.courses.collectAsStateWithLifecycle()
-    val chunks  by viewModel.getChunksForCourse(courseId).collectAsStateWithLifecycle(emptyList())
-    val course  = courses.firstOrNull { it.id == courseId }
+    val courses           by viewModel.courses.collectAsStateWithLifecycle()
+    val chunks            by viewModel.getChunksForCourse(courseId).collectAsStateWithLifecycle(emptyList())
+    val serverVideoUrls   by viewModel.serverVideoUrls.collectAsStateWithLifecycle()
+    val uploadStatuses    by viewModel.courseUploadStatuses.collectAsStateWithLifecycle()
+    val course            = courses.firstOrNull { it.id == courseId }
 
     if (course == null) {
         FullScreenLoading()
         return
     }
+
+    // Fetch server video URLs when no local chunks exist
+    LaunchedEffect(courseId, chunks.size, course.serverSurveyId) {
+        if (chunks.isEmpty() && course.serverSurveyId != null) {
+            viewModel.fetchServerVideoUrls(courseId, course.serverSurveyId)
+        }
+    }
+
+    val serverUrls = serverVideoUrls[courseId] ?: emptyList()
 
     val date = remember(course.createdAt) {
         SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(course.createdAt))
@@ -113,14 +124,24 @@ fun SurveyDetailScreen(
             HorizontalDivider()
 
             // Video recordings section
-            Text(
-                "Recordings (${chunks.size})",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.Black
-            )
+            val totalRecordings = if (chunks.isNotEmpty()) chunks.size else serverUrls.size
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Recordings ($totalRecordings)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.Black
+                )
+                uploadStatuses[courseId]?.let { UploadStatusBadge(it) }
+            }
 
-            if (chunks.isEmpty()) {
-                Surface(
+            when {
+                chunks.isNotEmpty() -> chunks.forEach { chunk -> VideoChunkPlayer(chunk = chunk) }
+                serverUrls.isNotEmpty() -> serverUrls.forEach { url -> ServerVideoPlayer(url = url) }
+                else -> Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(100.dp),
@@ -134,10 +155,6 @@ fun SurveyDetailScreen(
                             color = Color.Black
                         )
                     }
-                }
-            } else {
-                chunks.forEach { chunk ->
-                    VideoChunkPlayer(chunk = chunk)
                 }
             }
         }
@@ -182,6 +199,45 @@ private fun ReviewStatusBadge(reviewStatus: String) {
             color = textColor,
             fontWeight = FontWeight.SemiBold
         )
+    }
+}
+
+@Composable
+private fun ServerVideoPlayer(url: String) {
+    val context = LocalContext.current
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(2.dp),
+        shape     = RoundedCornerShape(10.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                UploadStatusBadge("UPLOADED")
+            }
+            Spacer(Modifier.height(6.dp))
+            val player = remember(url) {
+                ExoPlayer.Builder(context).build().apply {
+                    setMediaItem(MediaItem.fromUri(android.net.Uri.parse(url)))
+                    prepare()
+                }
+            }
+            DisposableEffect(url) { onDispose { player.release() } }
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = player
+                        useController = true
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(8.dp))
+            )
+        }
     }
 }
 

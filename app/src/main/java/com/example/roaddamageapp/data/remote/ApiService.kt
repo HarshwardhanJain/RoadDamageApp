@@ -1,6 +1,8 @@
 package com.example.roaddamageapp.data.remote
 
 import com.example.roaddamageapp.data.model.AlertResponse
+import com.example.roaddamageapp.data.model.CitizenComplaintListItem
+import com.example.roaddamageapp.data.model.CitizenSurveyListItem
 import com.example.roaddamageapp.data.model.AdminComplaintResponse
 import com.example.roaddamageapp.data.model.AdminDetectionsResponse
 import com.example.roaddamageapp.data.model.AdminGpsTrackResponse
@@ -73,6 +75,10 @@ interface ApiService {
         @Part("longitude") longitude: RequestBody,
         @Part photo: MultipartBody.Part?
     ): ComplaintUploadResponse
+
+    /** Fetch the current user's own complaints from the server (used to re-populate local DB). */
+    @GET("complaints")
+    suspend fun listMyComplaints(): List<CitizenComplaintListItem>
 
     @DELETE("complaints/{id}")
     suspend fun deleteComplaint(@Path("id") id: String): GenericMessageResponse
@@ -181,6 +187,14 @@ interface ApiService {
 
     @DELETE("surveys/{id}")
     suspend fun deleteSurvey(@Path("id") id: String): GenericMessageResponse
+
+    /** Fetch the current user's own surveys from the server (used to re-populate local DB). */
+    @GET("surveys")
+    suspend fun listMySurveys(): List<CitizenSurveyListItem>
+
+    /** GPS track for a survey — citizen-accessible, ownership-checked on server. */
+    @GET("surveys/{id}/gps-track")
+    suspend fun getSurveyGpsTrack(@Path("id") id: String): AdminGpsTrackResponse
 
     /** Create a new survey record on the server (call once when course is created). */
     @POST("surveys")
