@@ -82,12 +82,7 @@ fun AdminDashboardScreen(
 
     var damageTab by remember { mutableStateOf("ALL") }
 
-    val filteredForDamage = when (damageTab) {
-        "APPROVED" -> allItems.filter { it.status == "APPROVED" }
-        "REJECTED" -> allItems.filter { it.status == "REJECTED" }
-        else       -> allItems
-    }
-    val fromComplaints = filteredForDamage
+    val fromComplaints = allItems
         .filter { it.type == SubmissionType.COMPLAINT && it.detection?.detected == true }
         .flatMap { item ->
             val breakdown = item.detection?.damageBreakdown
@@ -100,13 +95,18 @@ fun AdminDashboardScreen(
         .groupBy { it.first }
         .map { (type, pairs) -> type to pairs.sumOf { it.second } }
         .sortedByDescending { it.second }
-    val fromSurveys = filteredForDamage
+    val fromSurveys = allItems
         .filter { it.type == SubmissionType.SURVEY }
         .flatMap { it.detection?.damageBreakdown?.map { d -> d.damageType to d.count } ?: emptyList() }
         .groupBy { it.first }
         .map { (type, pairs) -> type to pairs.sumOf { it.second } }
         .sortedByDescending { it.second }
-    val overallMax = ((fromComplaints + fromSurveys).maxOfOrNull { it.second } ?: 1).toFloat()
+    val visibleEntries = when (damageTab) {
+        "COMPLAINT" -> fromComplaints
+        "SURVEY"    -> fromSurveys
+        else        -> fromComplaints + fromSurveys
+    }
+    val overallMax = (visibleEntries.maxOfOrNull { it.second } ?: 1).toFloat()
 
     Scaffold(
         topBar = {
@@ -271,9 +271,9 @@ fun AdminDashboardScreen(
                             color      = Color.Black
                         )
 
-                        // Filter tabs
+                        // Filter chips
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("ALL", "APPROVED", "REJECTED").forEach { tab ->
+                            listOf("ALL", "COMPLAINT", "SURVEY").forEach { tab ->
                                 FilterChip(
                                     selected = damageTab == tab,
                                     onClick  = { damageTab = tab },
@@ -284,39 +284,43 @@ fun AdminDashboardScreen(
                         }
 
                         // Complaints section
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                verticalAlignment     = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(painter = painterResource(R.drawable.camera), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
-                                Text("Complaints (AI detected)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
-                            }
-                            if (fromComplaints.isEmpty()) {
-                                Text("No complaint data for this filter", style = MaterialTheme.typography.labelMedium, color = Color.Black)
-                            } else {
-                                fromComplaints.forEach { (type, count) ->
-                                    DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                        if (damageTab != "SURVEY") {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment     = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(painter = painterResource(R.drawable.camera), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
+                                    Text("Complaints (AI detected)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                                }
+                                if (fromComplaints.isEmpty()) {
+                                    Text("No complaint detections yet", style = MaterialTheme.typography.labelMedium, color = Color.Black)
+                                } else {
+                                    fromComplaints.forEach { (type, count) ->
+                                        DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                                    }
                                 }
                             }
                         }
 
-                        HorizontalDivider()
+                        if (damageTab == "ALL") HorizontalDivider()
 
                         // Surveys section
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                verticalAlignment     = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(painter = painterResource(R.drawable.video), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
-                                Text("Surveys (AI detected)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
-                            }
-                            if (fromSurveys.isEmpty()) {
-                                Text("No survey detection data for this filter", style = MaterialTheme.typography.labelMedium, color = Color.Black)
-                            } else {
-                                fromSurveys.forEach { (type, count) ->
-                                    DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                        if (damageTab != "COMPLAINT") {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment     = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(painter = painterResource(R.drawable.video), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
+                                    Text("Surveys (AI detected)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                                }
+                                if (fromSurveys.isEmpty()) {
+                                    Text("No survey detections yet", style = MaterialTheme.typography.labelMedium, color = Color.Black)
+                                } else {
+                                    fromSurveys.forEach { (type, count) ->
+                                        DamageTypeRow(type = type, count = count, maxCount = overallMax)
+                                    }
                                 }
                             }
                         }
