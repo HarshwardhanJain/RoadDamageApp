@@ -7,7 +7,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -64,26 +63,15 @@ fun SignupScreen(
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.weight(0.5f))
+        Spacer(Modifier.weight(1f))
 
-        // Back arrow on the left, title centred in the same row
-        Box(modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = onGoBack, modifier = Modifier.size(40.dp).align(Alignment.CenterStart)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = onBg
-                )
-            }
-            Text(
-                text = "Sign up",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = onBg,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        Text(
+            text = "Sign up",
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            color = onBg,
+            textAlign = TextAlign.Center
+        )
 
         Spacer(Modifier.height(6.dp))
 
@@ -94,7 +82,7 @@ fun SignupScreen(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.weight(0.6f))
+        Spacer(Modifier.weight(0.2f))
 
         // First Name
         SignupField(
@@ -197,7 +185,7 @@ fun SignupScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.7f))
+        Spacer(Modifier.weight(0.4f))
 
         // Register button
         Button(
@@ -224,7 +212,7 @@ fun SignupScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.6f))
+        Spacer(Modifier.weight(0.2f))
 
         // Login link
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,7 +231,7 @@ fun SignupScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.3f))
+        Spacer(Modifier.weight(1f))
     }
 }
 

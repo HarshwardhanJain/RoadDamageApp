@@ -80,7 +80,7 @@ fun LoginScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.7f))
+        Spacer(Modifier.weight(0.2f))
 
         Text(
             text = "Log In To Your\nAccount",
@@ -100,7 +100,7 @@ fun LoginScreen(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.weight(0.9f))
+        Spacer(Modifier.weight(0.2f))
 
         // Email
         AuthTextField(
@@ -169,7 +169,7 @@ fun LoginScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.5f))
+        Spacer(Modifier.weight(0.2f))
 
         // Log In button
         Button(
@@ -187,7 +187,7 @@ fun LoginScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.5f))
+        Spacer(Modifier.weight(0.2f))
 
         // Or divider
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -248,7 +248,7 @@ fun LoginScreen(
             )
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.2f))
 
         // Sign up link
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +270,7 @@ fun LoginScreen(
             }
         }
 
-        Spacer(Modifier.weight(0.4f))
+        Spacer(Modifier.weight(1f))
     }
 }
 
