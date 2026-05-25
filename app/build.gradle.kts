@@ -58,6 +58,10 @@ android {
             dimension = "network"
             buildConfigField("String", "BASE_URL", "\"http://10.0.1.122:8000/\"")
         }
+        create("usb") {
+            dimension = "network"
+            buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000/\"")
+        }
     }
 }
 

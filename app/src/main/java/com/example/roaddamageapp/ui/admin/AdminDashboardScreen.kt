@@ -52,6 +52,7 @@ private val damageTypeColors = mapOf(
 fun AdminDashboardScreen(
     adminName: String,
     onNavigateToSubmissions: ((typeFilter: String?, statusFilter: String?) -> Unit)? = null,
+    onNavigateToUsers: (() -> Unit)? = null,
     onNavigateToAnalytics: (() -> Unit)? = null,
     onNavigateToReports: (() -> Unit)? = null,
     viewModel: AdminViewModel = hiltViewModel()
@@ -158,6 +159,7 @@ fun AdminDashboardScreen(
                     iconColor = TealSecondary,
                     bgColor   = TealContainer,
                     loading   = usersState.loading,
+                    onClick   = { onNavigateToUsers?.invoke() },
                     modifier  = Modifier.weight(1f)
                 )
             }

@@ -886,6 +886,13 @@ private fun StaffShell(
                             restoreState    = true
                         }
                     },
+                    onNavigateToUsers = {
+                        innerNav.navigate("admin_users") {
+                            popUpTo(innerNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState    = true
+                        }
+                    },
                     onNavigateToAnalytics = { innerNav.navigate("analytics") },
                     onNavigateToReports   = { innerNav.navigate("reports") }
                 )
